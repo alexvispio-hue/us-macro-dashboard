@@ -1,15 +1,10 @@
 {
-  "generated": "2026-11-23 12:29",
+  "generated": "2026-11-24 21:06",
   "panels": 162,
   "series": 179,
-  "points": 212468,
+  "points": 212610,
   "errors": [],
   "stale": [
-    {
-      "panel": "cs",
-      "series": "CS index",
-      "asof": "2026-08-01"
-    },
     {
       "panel": "credit-CRDQUSAPABIS",
       "series": "CRDQUSAPABIS",
@@ -29,26 +24,6 @@
       "panel": "credit-CRDQCNAPABIS",
       "series": "CRDQCNAPABIS",
       "asof": "2026-01-01"
-    },
-    {
-      "panel": "fx-DEXUSEU",
-      "series": "DEXUSEU",
-      "asof": "2026-11-13"
-    },
-    {
-      "panel": "fx-DEXUSUK",
-      "series": "DEXUSUK",
-      "asof": "2026-11-13"
-    },
-    {
-      "panel": "fx-DEXJPUS",
-      "series": "DEXJPUS",
-      "asof": "2026-11-13"
-    },
-    {
-      "panel": "fx-DEXCHUS",
-      "series": "DEXCHUS",
-      "asof": "2026-11-13"
     }
   ],
   "unavailable": [],
