@@ -1,10 +1,15 @@
 {
-  "generated": "2026-11-24 21:06",
+  "generated": "2026-11-27 15:29",
   "panels": 162,
   "series": 179,
-  "points": 212610,
+  "points": 212775,
   "errors": [],
   "stale": [
+    {
+      "panel": "nasdaq-breadth",
+      "series": "Выросли",
+      "asof": "2026-11-18"
+    },
     {
       "panel": "credit-CRDQUSAPABIS",
       "series": "CRDQUSAPABIS",
@@ -28,6 +33,13 @@
   ],
   "unavailable": [],
   "source_failures": [],
-  "source_warnings": [],
+  "source_warnings": [
+    {
+      "kind": "NASDAQ",
+      "name": "Breadth",
+      "status": "warning",
+      "detail": "2026: Usecols do not match columns, columns expected but not found: ['Advances', 'Declines', 'Date', 'Unchanged']. Показан кэш."
+    }
+  ],
   "missing_curve_points": []
 }
