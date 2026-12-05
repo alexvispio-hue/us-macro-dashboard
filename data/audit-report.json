@@ -1,10 +1,15 @@
 {
-  "generated": "2026-11-27 15:29",
+  "generated": "2026-12-05 12:23",
   "panels": 162,
   "series": 179,
-  "points": 212775,
+  "points": 213306,
   "errors": [],
   "stale": [
+    {
+      "panel": "cs",
+      "series": "CS index",
+      "asof": "2026-09-01"
+    },
     {
       "panel": "nasdaq-breadth",
       "series": "Выросли",
@@ -29,17 +34,35 @@
       "panel": "credit-CRDQCNAPABIS",
       "series": "CRDQCNAPABIS",
       "asof": "2026-01-01"
+    },
+    {
+      "panel": "consumercredit",
+      "series": "TOTALSL",
+      "asof": "2026-09-01"
+    },
+    {
+      "panel": "fx-DEXUSEU",
+      "series": "DEXUSEU",
+      "asof": "2026-11-23"
+    },
+    {
+      "panel": "fx-DEXUSUK",
+      "series": "DEXUSUK",
+      "asof": "2026-11-23"
+    },
+    {
+      "panel": "fx-DEXJPUS",
+      "series": "DEXJPUS",
+      "asof": "2026-11-23"
+    },
+    {
+      "panel": "fx-DEXCHUS",
+      "series": "DEXCHUS",
+      "asof": "2026-11-23"
     }
   ],
   "unavailable": [],
   "source_failures": [],
-  "source_warnings": [
-    {
-      "kind": "NASDAQ",
-      "name": "Breadth",
-      "status": "warning",
-      "detail": "2026: Usecols do not match columns, columns expected but not found: ['Advances', 'Declines', 'Date', 'Unchanged']. Показан кэш."
-    }
-  ],
+  "source_warnings": [],
   "missing_curve_points": []
 }
