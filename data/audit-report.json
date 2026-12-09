@@ -1,8 +1,8 @@
 {
-  "generated": "2026-12-05 12:23",
+  "generated": "2026-12-09 23:59",
   "panels": 162,
   "series": 179,
-  "points": 213306,
+  "points": 213584,
   "errors": [],
   "stale": [
     {
@@ -14,51 +14,6 @@
       "panel": "nasdaq-breadth",
       "series": "Выросли",
       "asof": "2026-11-18"
-    },
-    {
-      "panel": "credit-CRDQUSAPABIS",
-      "series": "CRDQUSAPABIS",
-      "asof": "2026-01-01"
-    },
-    {
-      "panel": "credit-CRDQXMAPABIS",
-      "series": "CRDQXMAPABIS",
-      "asof": "2026-01-01"
-    },
-    {
-      "panel": "credit-CRDQJPAPABIS",
-      "series": "CRDQJPAPABIS",
-      "asof": "2026-01-01"
-    },
-    {
-      "panel": "credit-CRDQCNAPABIS",
-      "series": "CRDQCNAPABIS",
-      "asof": "2026-01-01"
-    },
-    {
-      "panel": "consumercredit",
-      "series": "TOTALSL",
-      "asof": "2026-09-01"
-    },
-    {
-      "panel": "fx-DEXUSEU",
-      "series": "DEXUSEU",
-      "asof": "2026-11-23"
-    },
-    {
-      "panel": "fx-DEXUSUK",
-      "series": "DEXUSUK",
-      "asof": "2026-11-23"
-    },
-    {
-      "panel": "fx-DEXJPUS",
-      "series": "DEXJPUS",
-      "asof": "2026-11-23"
-    },
-    {
-      "panel": "fx-DEXCHUS",
-      "series": "DEXCHUS",
-      "asof": "2026-11-23"
     }
   ],
   "unavailable": [],
