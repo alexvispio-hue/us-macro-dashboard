@@ -1,19 +1,14 @@
 {
-  "generated": "2026-12-09 23:59",
+  "generated": "2026-12-17 12:08",
   "panels": 162,
   "series": 179,
-  "points": 213584,
+  "points": 214128,
   "errors": [],
   "stale": [
     {
       "panel": "cs",
       "series": "CS index",
       "asof": "2026-09-01"
-    },
-    {
-      "panel": "nasdaq-breadth",
-      "series": "Выросли",
-      "asof": "2026-11-18"
     }
   ],
   "unavailable": [],
