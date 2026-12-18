@@ -1,8 +1,8 @@
 {
-  "generated": "2026-12-17 12:08",
+  "generated": "2026-12-18 13:22",
   "panels": 162,
   "series": 179,
-  "points": 214128,
+  "points": 214223,
   "errors": [],
   "stale": [
     {
@@ -13,6 +13,13 @@
   ],
   "unavailable": [],
   "source_failures": [],
-  "source_warnings": [],
+  "source_warnings": [
+    {
+      "kind": "Nasdaq",
+      "name": "nasdaq_nvda_short",
+      "status": "warning",
+      "detail": "HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+    }
+  ],
   "missing_curve_points": []
 }
