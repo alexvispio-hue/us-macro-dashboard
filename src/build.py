@@ -217,6 +217,8 @@ def main() -> int:
         print("  ! нет web/vendor/lightweight-charts.js — страница подтянет библиотеку из интернета")
     html = html.replace("/*__LIB__*/", lib)
     html = html.replace("/*__RESEARCH__*/", (ROOT / "web" / "research.js").read_text(encoding="utf-8"))
+    for extension in ('css', 'js'):
+        html = html.replace(f"/*__TERMINAL_{extension}__*/", (ROOT / 'web' / f'terminal.{extension}').read_text(encoding='utf-8'))
     # Тексты ошибок содержат данные с чужих серверов. Если там окажется "</script>",
     # тег закроется раньше времени и страница развалится целиком.
     blob = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("</", "<\\/")

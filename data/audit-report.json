@@ -1,25 +1,38 @@
 {
-  "generated": "2026-12-18 13:22",
-  "panels": 162,
-  "series": 179,
-  "points": 214223,
+  "generated": "2026-12-21 17:51",
+  "panels": 192,
+  "series": 209,
+  "points": 239104,
   "errors": [],
   "stale": [
     {
       "panel": "cs",
       "series": "CS index",
       "asof": "2026-09-01"
+    },
+    {
+      "panel": "fx-DEXUSEU",
+      "series": "DEXUSEU",
+      "asof": "2026-12-11"
+    },
+    {
+      "panel": "fx-DEXUSUK",
+      "series": "DEXUSUK",
+      "asof": "2026-12-11"
+    },
+    {
+      "panel": "fx-DEXJPUS",
+      "series": "DEXJPUS",
+      "asof": "2026-12-11"
+    },
+    {
+      "panel": "fx-DEXCHUS",
+      "series": "DEXCHUS",
+      "asof": "2026-12-11"
     }
   ],
   "unavailable": [],
   "source_failures": [],
-  "source_warnings": [
-    {
-      "kind": "Nasdaq",
-      "name": "nasdaq_nvda_short",
-      "status": "warning",
-      "detail": "HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
-    }
-  ],
+  "source_warnings": [],
   "missing_curve_points": []
 }

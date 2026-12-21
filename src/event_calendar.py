@@ -95,7 +95,13 @@ def build():
     earliest = (today - dt.timedelta(days=400)).isoformat()
     rows = [*load('fed', FED, fed_dates), *NVDA_HISTORY, *load('nvda', NVDA_RSS, nvidia_dates)]
     key = sources.fred_key()
-    for release, kind, title in [(10, 'cpi', 'Инфляция США · CPI'), (50, 'jobs', 'Рынок труда США · NFP')]:
+    for release, kind, title in [
+        (10, 'cpi', 'Инфляция США · CPI'), (50, 'jobs', 'Рынок труда США · NFP'),
+        (53, 'gdp', 'ВВП США'), (54, 'pce', 'Доходы, расходы и PCE'),
+        (46, 'ppi', 'Цены производителей · PPI'), (95, 'orders', 'Заказы производителей · M3'),
+        (9, 'retail', 'Розничные продажи'), (192, 'jolts', 'Вакансии · JOLTS'),
+        (13, 'industry', 'Промышленное производство'),
+    ]:
         query = urlencode(dict(release_id=release, api_key=key, file_type='json', limit=26,
                                sort_order='desc', include_release_dates_with_no_data='true'))
         url = 'https://api.stlouisfed.org/fred/release/dates?' + query if key else ''

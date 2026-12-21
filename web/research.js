@@ -6,7 +6,7 @@
     let input={};try{input=JSON.parse(storage.getItem(KEY)||'{}')||{};}catch(e){}
     const ids=new Set(known), unique=arr=>[...new Set(Array.isArray(arr)?arr:[])];
     const state={favorites:unique(input.favorites).filter(id=>ids.has(id)).slice(0,100),
-      sizes:{},ranges:{},groups:{},page:typeof input.page==='string'?input.page:'overview',
+      sizes:{},ranges:{},groups:{},page:typeof input.page==='string'?input.page:'terminal',
       timeframe:input.timeframe==='W'?'W':'D',rangeDays:[0,1,7,31,365,1095,1825].includes(input.rangeDays)?input.rangeDays:1825,
       compare:unique(input.compare).filter(v=>typeof v==='string').slice(0,4),compareMode:['level','100','pct','z'].includes(input.compareMode)?input.compareMode:'100',
       compareCadence:['auto','exact','week','month','quarter'].includes(input.compareCadence)?input.compareCadence:'auto',
@@ -126,7 +126,9 @@
     if(!Number.isFinite(base)||base<=0)return null;
     const before=earlier&&value(earlier)>0?(base/value(earlier)-1)*100:null;
     return {first:reaction.time,before,prior:prior.time,day:(value(reaction)/base-1)*100,
-      week:fifth?(value(fifth)/base-1)*100:null};
+      week:fifth?(value(fifth)/base-1)*100:null,
+      ten:data[first+9]?(value(data[first+9])/base-1)*100:null,
+      twenty:data[first+19]?(value(data[first+19])/base-1)*100:null};
   }
   root.MacroResearch={KEY,load,save,validRange,comparison,csv,move,volumeProfile,eventReaction};
 })(typeof window!=='undefined'?window:globalThis);

@@ -209,6 +209,7 @@
   @media(max-width:480px){.today-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 </style>
+<style>/*__TERMINAL_css__*/</style>
 </head>
 <body>
 
@@ -220,7 +221,8 @@
   <div class="sidebar-foot"><span class="status-dot"></span>Публичные источники · снимок данных</div>
 </aside>
 <header>
-  <h1>Research terminal / US & global</h1><span class="top-tag">MACRO · V15</span>
+  <button id="nav-toggle" aria-label="Скрыть или показать меню">☰</button>
+  <h1>Macroview</h1><span class="top-tag">TERMINAL</span>
   <span class="meta" id="meta"></span>
   <span class="hint">двойной клик по панели — развернуть</span>
   <div class="rangebar" id="rangebar">
@@ -302,6 +304,9 @@ const DASH = /*__DATA__*/;
   const findPanel = id => sourcePanels.find(p=>p.id===id);
   const workspaces=DASH.workspaces||[];
   const PAGES = [
+    {id:'terminal',kind:'terminal',family:'WORKSPACE',title:'Терминал',columns:[]},
+    {id:'institutions',kind:'institutions',family:'WORKSPACE',title:'Аналитика инвестдомов',columns:[]},
+    {id:'lab',kind:'lab',family:'WORKSPACE',title:'Анализ рынка',columns:[]},
     {id:'overview',family:'WORKSPACE',title:'Обзор макрорынка',note:'Ставки, ликвидность и экономический цикл. Публичные данные, прозрачные расчёты.',columns:[
       {title:'РЫНОК / ДЕНЕЖНАЯ ПОЛИТИКА',panels:['spy','ffr'].map(findPanel).filter(Boolean)},
       {title:'ЛИКВИДНОСТЬ / ДЕНЕЖНАЯ МАССА',panels:['netliq','gm2'].map(findPanel).filter(Boolean)},
@@ -325,6 +330,7 @@ const DASH = /*__DATA__*/;
     {id:'changes',kind:'changes',family:'WORKSPACE',title:'Что изменилось',note:'Новые наблюдения и изменения относительно предыдущей сборки данных.',columns:[]},
     {id:'quality',kind:'quality',family:'WORKSPACE',title:'Данные и источники',note:'Даты наблюдений, полнота рядов, резервный кэш и ссылки на первоисточники.',columns:[]});
   page=Math.max(0,PAGES.findIndex(p=>p.id===settings.page));timeframe=settings.timeframe;
+  /*__TERMINAL_js__*/
   let specialChart=null,specialCleanup=null,noticeTimer=null,saveTimer=null,groupSyncOn=false,storageWarning=false;
   const todayRanges=new Map();
   let todayGraph=null;
@@ -395,6 +401,7 @@ const DASH = /*__DATA__*/;
       const name=document.createElement('span');name.className='nav-text';name.textContent=entry.title;
       const badge=document.createElement('span');badge.className='nav-count';badge.textContent=entry.kind==='changes'?String(DASH.changes?.rows?.length||0):entry.kind==='quality'?'i':entry.kind==='compare'?'↔':entry.columns.reduce((n,c)=>n+c.panels.length,0)+(entry.curve?' + ↗':'');
       b.append(name,badge);b.onclick=()=>navigate(i);group.appendChild(b);count++;
+      if(terminalPages.includes(entry.kind))badge.textContent={terminal:'▥',institutions:'↗',lab:'∿'}[entry.kind];
     });
     nav.scrollTop=scrollTop;
     if(!count){const e=document.createElement('p');e.className='empty-search';e.textContent='Ничего не найдено. Попробуйте CPI, ВВП или ставки.';nav.appendChild(e);}
@@ -424,6 +431,9 @@ const DASH = /*__DATA__*/;
   function renderSpecial(kind){
     const host=document.getElementById('workspace-special');disposeSpecialChart();host.replaceChildren();
     const card=document.createElement('div');card.className='research-card';host.appendChild(card);
+    if(kind==='terminal'){specialCleanup=renderTerminal(card);return;}
+    if(kind==='institutions'){renderInstitutions(card);return;}
+    if(kind==='lab'){renderLab(card);return;}
     function heading(text,note){const h=document.createElement('h3');h.textContent=text;card.appendChild(h);if(note){const p=document.createElement('p');p.textContent=note;card.appendChild(p);}return h;}
     function table(headers){const wrap=document.createElement('div');wrap.className='research-table-wrap';const t=document.createElement('table');t.className='research-table';const head=document.createElement('thead'),tr=document.createElement('tr');for(const h of headers){const th=document.createElement('th');th.textContent=h;tr.appendChild(th);}head.appendChild(tr);t.appendChild(head);const body=document.createElement('tbody');t.appendChild(body);wrap.appendChild(t);card.appendChild(wrap);return body;}
     function row(body,values,panel,action=openSource){const tr=document.createElement('tr');values.forEach((v,i)=>{const td=document.createElement('td');if(i===0&&panel){const b=document.createElement('button');b.textContent=v;b.onclick=()=>action(panel);td.appendChild(b);}else td.textContent=v??'—';tr.appendChild(td);});body.appendChild(tr);return tr;}
@@ -577,17 +587,18 @@ const DASH = /*__DATA__*/;
           item.excluded||format(item.contribution,'',true),format(item.delta,'',true)],
           chartFor(componentPanels[item.label]),panel=>showChart(panel,true));
       }
-      const eventTitle=heading('Календарь событий', 'Изменение цены за пять сессий до события и реакция к закрытию первой и пятой сессий. Для отчётов после закрытия реакция отсчитывается со следующей сессии.');
+      const eventTitle=heading('Календарь событий', 'Изменение цены за пять сессий до события и к закрытию 1-й, 5-й, 10-й и 20-й сессий после него. Для отчётов после закрытия отсчёт начинается со следующей сессии.');
       eventTitle.classList.add('today-heading');
       const calendar=DASH.calendar;
       if(calendar?.events.length){
         const controls=document.createElement('div');controls.className='research-controls';
         const filter=document.createElement('select');filter.setAttribute('aria-label','Категория событий');
-        for(const [value,label] of [['all','Все события'],['fed','ФРС'],['cpi','Инфляция'],['jobs','Занятость'],['nvda','NVIDIA']]){
+        for(const [value,label] of [['all','Все события'],['fed','ФРС'],['cpi','Инфляция CPI'],['jobs','Занятость'],['nvda','NVIDIA'],
+          ['gdp','ВВП'],['pce','Доходы и PCE'],['ppi','PPI'],['orders','Заказы M3'],['retail','Розница'],['jolts','Вакансии'],['industry','Промышленность']]){
           const option=document.createElement('option');option.value=value;option.textContent=label;filter.appendChild(option);
         }
         controls.appendChild(filter);card.appendChild(controls);
-        const eventRows=table(['Событие','Дата','Статус','5 сессий до','1-я сессия','5-я сессия','Источник']);
+        const eventRows=table(['Событие','Дата','Статус','5 сессий до','1-я сессия','5-я сессия','10-я сессия','20-я сессия','Источник']);
         function renderEvents(){
           eventRows.replaceChildren();
           const matching=calendar.events.filter(event=>filter.value==='all'||event.kind===filter.value);
@@ -598,7 +609,8 @@ const DASH = /*__DATA__*/;
             const reaction=event.date<=calendar.asof&&panel?R.eventReaction(panel.series[0].data,event):null;
             const status=event.date>calendar.asof?'Запланировано':event.date===calendar.asof?'Сегодня':'Прошло';
             const tr=row(eventRows,[event.title,event.date,status,
-              format(reaction?.before,'%',true),format(reaction?.day,'%',true),format(reaction?.week,'%',true),''],
+              format(reaction?.before,'%',true),format(reaction?.day,'%',true),format(reaction?.week,'%',true),
+              format(reaction?.ten,'%',true),format(reaction?.twenty,'%',true),''],
               reaction?panel:null,target=>{
                 showChart(target,true);
                 const from=iso(new Date(Date.parse(event.date)-30*86400000));
@@ -942,6 +954,7 @@ const DASH = /*__DATA__*/;
   disposeSpecialChart();
   refreshFavorites();updateLinkButton();
   const entry=PAGES[page],special=entry.kind&&entry.kind!=='favorites';
+  document.body.dataset.view=entry.kind||'charts';
   document.getElementById('metrics').hidden=!!special;document.querySelector('.data-monitor').hidden=!!special;document.getElementById('workspace-special').hidden=!special;grid.hidden=!!special;
   document.querySelector('.toolbar').style.display=['changes','quality','marketToday'].includes(entry.kind)?'none':'';
   document.querySelectorAll('.toolbar [data-tf]').forEach(b=>b.style.display=entry.kind==='compare'?'none':'');
@@ -1160,6 +1173,7 @@ const DASH = /*__DATA__*/;
     currentRange = r;
     holdSync();
     saveSoon();
+    if(PAGES[page].kind==='terminal'){terminalRange?.(r);return;}
     if(PAGES[page].kind==='compare'){settings.compareRange=null;renderSpecial('compare');return;}
     if(PAGES[page].kind==='marketToday'){todayGraph?.setRange(r);return;}
     charts.forEach(o => { rememberRange(o.panel,r);try { o.chart.timeScale().setVisibleRange(r); } catch (e) {} });

@@ -1,10 +1,17 @@
 """Public-source workspaces supplementing the original macro dashboard."""
 from __future__ import annotations
 import pandas as pd
+import numpy as np
 import derive as D
 import sources
 
 FRED = {
+ 'WRESBAL':'Reserve balances', 'DRTSCILM':'SLOOS C&I large and middle-market firms',
+ 'TDSP':'Household debt service ratio', 'DRCLACBS':'Consumer loan delinquency',
+ 'VXVCLS':'Cboe 3-month volatility', 'NCBCMDPMVCE':'Nonfinancial corporate debt / equity',
+ 'GDPNOW':'Atlanta Fed GDPNow', 'CFNAI':'Chicago Fed activity',
+ 'JTSQUR':'Quits rate', 'JTSLDL':'Layoffs', 'UNEMPLOY':'Unemployed',
+ 'BOGZ1LM883164105Q':'Domestic corporate equities at market value',
  'CRDQUSAPABIS':'BIS US private credit', 'CRDQXMAPABIS':'BIS euro area private credit',
  'CRDQJPAPABIS':'BIS Japan private credit', 'CRDQCNAPABIS':'BIS China private credit',
  'PCEC96':'Real consumption', 'DSPIC96':'Real disposable personal income', 'PSAVERT':'Personal saving rate',
@@ -181,5 +188,96 @@ def build(raw, columns, markets):
     section('usindices','EQUITIES','Индексы США',old('spy')+[p('us-'+k,t,k,'USD') for k,t in [('QQQ','Nasdaq 100 · QQQ'),('IWM','Russell 2000 · IWM'),('DIA','Dow Jones · DIA')]])
     section('sectors','EQUITIES','Секторы США',[p('sector-'+k,t+' · '+k,k,'USD') for k,t in [('XLK','Technology'),('XLF','Financials'),('XLE','Energy'),('XLV','Health Care'),('XLI','Industrials'),('XLP','Consumer Staples'),('XLY','Consumer Discretionary'),('XLU','Utilities'),('XLB','Materials'),('XLRE','Real Estate'),('XLC','Communication'),('SOXX','Semiconductors')]])
     section('earnings','EQUITIES','Корпоративные прибыли',[p('profits','Прибыль компаний США после налогов','CP','млрд $'),transformed('profits-yoy','Прибыль компаний · YoY','CP',4)],'BEA / FRED: прибыль всех американских корпораций после налогов, SAAR. Это не EPS индекса S&P 500.')
+    def metric(pid, title, values, ids, formula, unit='%', cadence=None):
+        points=values.dropna()
+        panel=D._p(pid,title,[D._s(title,points,COLORS[0],suffix=unit)],sub=formula)
+        panel.update(source_ids=ids,cadence=cadence)
+        return panel
+
+    def ratio(a,b):
+        return a.div(b.where(b.gt(0))).dropna()
+
+    def quarter_end(a):
+        a=a.copy()
+        a.index=pd.DatetimeIndex(a.index).to_period('Q').to_timestamp(how='end').normalize()
+        return a
+
+    equity=g('BOGZ1LM883164105Q')/1000
+    quarterly_margin=margin[margin.index.month.isin([3,6,9,12])]/1000
+    section('leverage','MACRO / USA','Кредитное плечо и оценка рынка',[
+        monthly_growth('margin-yoy','Маржинальный долг · YoY','FINRA_MARGIN',12),
+        metric('margin-gdp','Маржинальный долг / ВВП',100*ratio(quarter_end(quarterly_margin),quarter_end(g('GDP'))),
+               ['FINRA_MARGIN','GDP'],'FINRA за последний месяц квартала / номинальный ВВП SAAR × 100',cadence='quarter'),
+        metric('equity-gdp','Стоимость акций США / ВВП',100*ratio(equity,g('GDP')),
+               ['BOGZ1LM883164105Q','GDP'],'Z.1 · акции всех внутренних секторов, включая непубличные / ВВП SAAR × 100',cadence='quarter'),
+        metric('profits-gdp','Прибыль корпораций / ВВП',100*ratio(g('CP'),g('GDP')),
+               ['CP','GDP'],'Прибыль после налогов / номинальный ВВП × 100',cadence='quarter'),
+        p('corp-leverage','Долг нефинансовых корпораций / стоимость акций','NCBCMDPMVCE','%'),
+        p('sloos','SLOOS · банки, ужесточившие условия, нетто','DRTSCILM','%'),
+    ],'SLOOS охватывает кредиты крупным и средним компаниям. Оценка стоимости акций по Z.1 включает непубличные компании.')
+    section('macro-pulse','MACRO / USA','Ликвидность и деловая активность',[
+        p('reserves','Резервы банков в ФРС','WRESBAL','млрд $',.001),
+        transformed('fed-yoy','Баланс ФРС · YoY','WALCL',52),
+        p('gdpnow','GDPNow · оценка роста ВВП, SAAR','GDPNOW','%'),
+        p('cfnai','Индекс активности ФРБ Чикаго','CFNAI'),
+        p('tdsp','Обслуживание долга / доход домохозяйств','TDSP','%'),
+        p('consumer-late','Просрочки по потребительским кредитам','DRCLACBS','%'),
+    ])
+    section('labor-flows','MACRO / USA','Рынок труда · потоки',[
+        p('quits','Увольнения по собственному желанию · доля','JTSQUR','%'),
+        p('layoffs','Увольнения по инициативе работодателя','JTSLDL','тыс.'),
+        metric('vacancies-unemp','Вакансии на одного безработного',ratio(g('JTSJOL'),g('UNEMPLOY')),
+               ['JTSJOL','UNEMPLOY'],'Вакансии JOLTS / число безработных за тот же месяц','','month'),
+    ])
+    spx=g('SPX').dropna()
+    realized=np.log(spx.where(spx.gt(0))).diff().rolling(21).std()*np.sqrt(252)*100
+    vix=g('VIXCLS')
+    section('market-internals','EQUITIES','Риск и относительная динамика',[
+        metric('vix-term','VIX / VIX3M',ratio(vix,g('VXVCLS')),['VIXCLS','VXVCLS'],'Закрытия на общие даты. Выше 1 — ближняя волатильность выше трёхмесячной.',''),
+        metric('vol-gap','VIX − волатильность S&P 500',vix-realized,['VIXCLS','SPX'],'VIX минус стандартное отклонение лог-доходностей за 21 сессию × √252 × 100',' п.п.'),
+        metric('iwm-spy','Малая капитализация · IWM / SPY',ratio(g('IWM'),g('SPY')),['IWM','SPY'],'Отношение цен закрытия ETF',''),
+        metric('qqq-spy','Nasdaq 100 · QQQ / SPY',ratio(g('QQQ'),g('SPY')),['QQQ','SPY'],'Отношение цен закрытия ETF',''),
+        metric('spx-dd','S&P 500 · просадка',(ratio(spx,spx.cummax())-1)*100,['SPX'],'Отклонение от максимального закрытия с начала загруженной истории'),
+        metric('hy-tlt','Риск кредита · HYG / TLT',ratio(g('HYG'),g('TLT')),['HYG','TLT'],'Отношение цен ETF высокодоходного долга и длинных казначейских облигаций',''),
+    ])
+    sectors=['XLK','XLF','XLE','XLV','XLI','XLP','XLY','XLU','XLB','XLRE','XLC']
+    prices=pd.concat([g(key) for key in sectors],axis=1).dropna()
+    breadth=[]
+    for window in (20,50,200):
+        mean=prices.rolling(window).mean()
+        share=prices.gt(mean).mean(axis=1).where(mean.notna().all(axis=1))*100
+        breadth.append(metric(f'sectors-{window}',f'Секторы выше SMA {window}',share,sectors,
+                              f'Доля 11 ETF секторов США с закрытием выше средней за {window} общих сессий.'))
+    section('sector-breadth','EQUITIES','Ширина рынка · 11 секторов',breadth,
+            'Каждый из 11 секторов имеет одинаковый вес. Расчёт ведётся на уровне ETF секторов.')
+
+    def composite(pid,title,parts,ids,note,window,cadence):
+        aligned=pd.concat(parts,axis=1).dropna()
+        ranks=aligned.rolling(window).rank(pct=True)
+        scores=ranks.mean(axis=1,skipna=False)*100
+        return metric(pid,title,scores,ids,
+                      f'{note} Среднее процентильных рангов за {window} общих наблюдений, шкала 0–100. Равные веса.','',cadence)
+
+    section('composites','MACRO / USA','Сводные индексы',[
+        composite('reserve-pulse','Ликвидность банков',
+                  [g('WRESBAL'),g('WALCL'),-g('WTREGEN')],
+                  ['WRESBAL','WALCL','WTREGEN'],'Резервы банков, баланс ФРС и счёт Казначейства с обратным знаком.',104,'week'),
+        composite('cycle-pressure','Признаки охлаждения экономики',
+                  [g('UNRATE'),-g('CFNAI'),-calendar_change(g('INDPRO'))],
+                  ['UNRATE','CFNAI','INDPRO'],'Безработица, обратные ранги CFNAI и годового роста промышленного производства.',60,'month'),
+        composite('risk-pressure','Рыночное напряжение',
+                  [vix,g('MOVE'),g('BAMLH0A0HYM2'),ratio(vix,g('VXVCLS'))],
+                  ['VIXCLS','MOVE','BAMLH0A0HYM2','VXVCLS'],
+                  'VIX, MOVE, спред HY и VIX / VIX3M. Выше — больше напряжение.',252,'exact'),
+        composite('risk-appetite','Аппетит к риску',
+                  [ratio(g('IWM'),g('SPY')),ratio(g('HYG'),g('TLT')),-vix],
+                  ['IWM','SPY','HYG','TLT','VIXCLS'],'IWM / SPY, HYG / TLT и VIX с обратным знаком.',252,'exact'),
+        composite('consumer-pulse','Состояние потребителя',
+                  [calendar_change(g('PCEC96')),calendar_change(g('DSPIC96')),-g('UNRATE')],
+                  ['PCEC96','DSPIC96','UNRATE'],'Годовой рост реальных расходов и располагаемых доходов, безработица с обратным знаком.',60,'month'),
+        composite('leverage-pulse','Нагрузка и оценка акций',
+                  [ratio(quarter_end(quarterly_margin),quarter_end(g('GDP'))),quarter_end(ratio(equity,g('GDP')))],
+                  ['FINRA_MARGIN','GDP','BOGZ1LM883164105Q'],'Маржинальный долг / ВВП и рыночная стоимость акций Z.1 / ВВП.',20,'quarter'),
+    ],'Экспериментальные индексы показывают положение относительно предыдущих наблюдений. Формулы доступны по кнопке i. Значения не являются вероятностями.')
     order=['MACRO / WORLD','MACRO / USA','FOREX','CRYPTO','COMMODITY','BONDS','EQUITIES']
     return sorted(result,key=lambda w:order.index(w['family']))

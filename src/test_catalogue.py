@@ -62,6 +62,25 @@ class CatalogueTests(unittest.TestCase):
     def test_ids_are_unique_in_catalogue(self):
         ids=[p['id'] for w in self.workspaces({}).values() for c in w['columns'] for p in c['panels']]
         self.assertEqual(len(ids),len(set(ids)))
+    def test_sector_breadth_requires_all_eleven_funds(self):
+        dates=pd.date_range('2025-01-01',periods=52,freq='B')
+        funds='XLK XLF XLE XLV XLI XLP XLY XLU XLB XLRE XLC'.split()
+        raw={sid:pd.Series(np.arange(52.)+1,index=dates) for sid in funds}
+        raw['XLK']=raw['XLK'].iloc[::-1].set_axis(dates)
+        raw['XLC']=raw['XLC'].iloc[:-1]
+        row=self.panel(self.workspaces(raw),'sectors-50')['series'][0]
+        self.assertEqual(len(row['data']),2)
+        self.assertAlmostEqual(row['lastRaw'],1000/11)
+        self.assertEqual(row['asof'],str(dates[-2].date()))
+
+    def test_composite_uses_trailing_observations_only(self):
+        dates=pd.date_range('2018-01-01',periods=61,freq='MS')
+        values=pd.Series(np.arange(61.),index=dates)
+        raw={'UNRATE':values,'CFNAI':-values,'INDPRO':pd.Series(1000-np.arange(73.)**1.2,
+             index=pd.date_range('2017-01-01',periods=73,freq='MS'))}
+        row=self.panel(self.workspaces(raw),'cycle-pressure')['series'][0]
+        self.assertEqual(len(row['data']),2)
+        self.assertAlmostEqual(row['lastRaw'],100.)
 
 class CalendarAndFreshnessTests(unittest.TestCase):
     def test_missing_month_does_not_turn_yoy_into_thirteen_months(self):
