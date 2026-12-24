@@ -35,14 +35,17 @@ def bars(name, symbol):
         sources._log('OHLCV', name, 'fail', str(exc))
         return pd.DataFrame(columns=['open','high','low','close','volume'])
 
+COT_URL = ('https://publicreporting.cftc.gov/resource/72hh-3qpy.json'
+           '?cftc_contract_market_code=088691'
+           '&$select=report_date_as_yyyy_mm_dd,m_money_positions_long_all,m_money_positions_short_all,open_interest_all'
+           '&$order=report_date_as_yyyy_mm_dd&$limit=50000')
+
+
 def cot():
     path = sources.RAW / 'cot_gold.json'
     try:
         if not sources._fresh(path) and not sources.OFFLINE:
-            url = ('https://publicreporting.cftc.gov/resource/72hh-3qpy.json'
-                   '?$where=cftc_contract_market_code%3D%27088691%27'
-                   '&$order=report_date_as_yyyy_mm_dd&$limit=50000')
-            text = sources._get(url, timeout=30, retries=1)
+            text = sources._get(COT_URL, timeout=15, retries=1)
             parse_cot(text)  # Validate before replacing a usable cache.
             path.write_text(text, encoding='utf-8')
         frame = parse_cot(path.read_text(encoding='utf-8'))

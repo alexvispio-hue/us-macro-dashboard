@@ -1,0 +1,48 @@
+"""Fetch public quotes on the GitHub runner. No user keys or local files required."""
+import datetime as dt
+import time
+from pathlib import Path
+from urllib.parse import quote
+
+import requests
+
+import catalogue
+import config
+import market
+import sources
+
+
+def collect():
+    output = Path('backup')
+    output.mkdir(exist_ok=True)
+    symbols = config.YAHOO | catalogue.YAHOO | {'GOLD': 'GC=F', 'NVDA': 'NVDA'}
+    start = int(dt.datetime.fromisoformat(config.START_DATE).timestamp())
+    for name, symbol in symbols.items():
+        for host in ('query1', 'query2'):
+            try:
+                url = f'https://{host}.finance.yahoo.com/v8/finance/chart/{quote(symbol)}'
+                response = sources.SESSION.get(url, params={
+                    'period1': start, 'period2': int(time.time()), 'interval': '1d',
+                    'events': 'div,split',
+                }, timeout=12)
+                response.raise_for_status()
+                series = sources._parse_yahoo(name, response.text)
+                if len(series) < 2:
+                    raise ValueError('Empty history')
+                (output / f'yahoo_{name}.json').write_bytes(response.content)
+                print(name, series.index[-1].date(), flush=True)
+                break
+            except (requests.RequestException, KeyError, ValueError, TypeError) as exc:
+                print(name, host, exc, flush=True)
+        time.sleep(0.35)
+    try:
+        text = sources._get(market.COT_URL, timeout=25, retries=2)
+        frame = market.parse_cot(text)
+        (output / 'cot_gold.json').write_text(text, encoding='utf-8')
+        print('CFTC', len(frame), frame.index[-1].date())
+    except (OSError, ValueError, KeyError, RuntimeError) as exc:
+        print('CFTC', exc)
+
+
+if __name__ == '__main__':
+    collect()
