@@ -1,38 +1,37 @@
 {
-  "generated": "2026-12-21 17:51",
+  "generated": "2026-12-24 12:21",
   "panels": 192,
   "series": 209,
-  "points": 239104,
+  "points": 239531,
   "errors": [],
   "stale": [
     {
       "panel": "cs",
       "series": "CS index",
       "asof": "2026-09-01"
-    },
-    {
-      "panel": "fx-DEXUSEU",
-      "series": "DEXUSEU",
-      "asof": "2026-12-11"
-    },
-    {
-      "panel": "fx-DEXUSUK",
-      "series": "DEXUSUK",
-      "asof": "2026-12-11"
-    },
-    {
-      "panel": "fx-DEXJPUS",
-      "series": "DEXJPUS",
-      "asof": "2026-12-11"
-    },
-    {
-      "panel": "fx-DEXCHUS",
-      "series": "DEXCHUS",
-      "asof": "2026-12-11"
     }
   ],
   "unavailable": [],
   "source_failures": [],
-  "source_warnings": [],
+  "source_warnings": [
+    {
+      "kind": "Nasdaq",
+      "name": "nasdaq_nvda_short",
+      "status": "warning",
+      "detail": "HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)"
+    },
+    {
+      "kind": "Binance",
+      "name": "binance_nvda_position",
+      "status": "warning",
+      "detail": "451 Client Error:  for url: https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=NVDAUSDT&period=1d&limit=30"
+    },
+    {
+      "kind": "Binance",
+      "name": "binance_nvda_oi",
+      "status": "warning",
+      "detail": "451 Client Error:  for url: https://fapi.binance.com/futures/data/openInterestHist?symbol=NVDAUSDT&period=1d&limit=30"
+    }
+  ],
   "missing_curve_points": []
 }
