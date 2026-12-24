@@ -10,6 +10,27 @@ import sources
 import update_publish as U
 
 class UpdatePublishTests(unittest.TestCase):
+    def test_market_timeout_collects_only_one_validated_backup(self):
+        files={'a.json':'123','b.json':'456','broken.json':'invalid'}
+        with patch.object(sources,'USE_BACKUP',True), patch.object(sources,'BACKUP_FILES',None), \
+                patch.object(sources,'_get',side_effect=TimeoutError()) as get, \
+                patch.object(sources.recovery,'collect',return_value=files) as collect:
+            self.assertEqual(sources.download_market('a.json','url',int)[1],123)
+            self.assertEqual(sources.download_market('b.json','url',int)[1],456)
+            with self.assertRaises(ValueError):
+                sources.download_market('broken.json','url',int)
+            get.assert_called_once()
+            with self.assertRaises(TimeoutError):
+                sources.download_market('missing.json','url',int)
+            collect.assert_called_once()
+
+    def test_market_offline_never_dispatches_a_workflow(self):
+        with patch.object(sources,'OFFLINE',True), patch.object(sources,'USE_BACKUP',True), \
+                patch.object(sources.recovery,'collect') as collect:
+            with self.assertRaises(sources.HostBlocked):
+                sources.download_market('test.json','url',int)
+            collect.assert_not_called()
+
     def test_scheduled_fred_rows_do_not_enter_dashboard_before_their_date(self):
         today = dt.date.today()
         yesterday = (today - dt.timedelta(days=1)).isoformat()

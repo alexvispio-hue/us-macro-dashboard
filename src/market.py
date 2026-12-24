@@ -45,11 +45,14 @@ def cot():
     path = sources.RAW / 'cot_gold.json'
     try:
         if not sources._fresh(path) and not sources.OFFLINE:
-            text = sources._get(COT_URL, timeout=15, retries=1)
-            parse_cot(text)  # Validate before replacing a usable cache.
-            path.write_text(text, encoding='utf-8')
+            text, frame, route = sources.download_market(path.name, COT_URL, parse_cot, timeout=15)
+            pending = path.with_suffix('.json.tmp')
+            pending.write_text(text, encoding='utf-8')
+            pending.replace(path)
+            sources._log('CFTC','GOLD MM','ok',f'n={len(frame)}; {frame.index[-1].date()} · {route}')
+            return frame
         frame = parse_cot(path.read_text(encoding='utf-8'))
-        sources._log('CFTC','GOLD MM','cache' if sources.OFFLINE else 'ok', f'n={len(frame)}; {frame.index[-1].date()}')
+        sources._log('CFTC','GOLD MM','cache', f'n={len(frame)}; {frame.index[-1].date()}')
         return frame
     except Exception as exc:
         if path.exists():

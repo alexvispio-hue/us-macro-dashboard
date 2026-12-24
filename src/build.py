@@ -77,6 +77,7 @@ def main() -> int:
         print("Нельзя одновременно использовать --offline и --refresh")
         return 2
     if "--refresh" in args:
+        sources.USE_BACKUP = True
         sources.CACHE_HOURS = 0  # перезапросить наблюдения; резервный кэш не удаляем
     if "--offline" in args:
         sources.CACHE_HOURS = 10 ** 6      # кэш всегда считаем свежим

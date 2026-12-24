@@ -17,6 +17,7 @@ import pandas as pd
 import requests
 
 import config as C
+import recovery
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw"
@@ -269,6 +270,32 @@ def _parse_yahoo(name: str, text: str) -> pd.Series:
     return s
 
 
+USE_BACKUP = False
+BACKUP_FILES = None
+
+
+def download_market(filename, url, parser, timeout=12):
+    """Validate both network paths before replacing any local history."""
+    global BACKUP_FILES
+    if OFFLINE:
+        raise HostBlocked('offline')
+    if USE_BACKUP and BACKUP_FILES and filename in BACKUP_FILES:
+        backup = BACKUP_FILES[filename]
+        return backup, parser(backup), 'GitHub Actions'
+    try:
+        text = _get(url, timeout=timeout, retries=1)
+        return text, parser(text), 'прямое подключение'
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, IndexError) as exc:
+        if USE_BACKUP:
+            print(f'{filename} · {type(exc).__name__}: {_scrub(str(exc))[:180]}', flush=True)
+            if BACKUP_FILES is None:
+                BACKUP_FILES = recovery.collect()
+            backup = BACKUP_FILES.get(filename)
+            if backup:
+                return backup, parser(backup), 'GitHub Actions'
+        raise
+
+
 def fetch_yahoo(name: str, symbol: str) -> pd.Series:
     cache = RAW / f"yahoo_{name}.json"
     if _fresh(cache):
@@ -283,18 +310,29 @@ def fetch_yahoo(name: str, symbol: str) -> pd.Series:
     url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{requests.utils.quote(symbol)}"
            f"?period1={p1}&period2={p2}&interval=1d&events=div%2Csplit")
     try:
-        text = _get(url)
-        s = _parse_yahoo(name, text)
-        if len(s) == 0:
-            raise ValueError("пустой ряд")
-        cache.write_text(text, encoding="utf-8")
-        _log("YAHOO", name, "ok", f"{symbol}  n={len(s)}  last={s.index[-1].date()} {s.iloc[-1]:,.4g}")
+        def checked(text):
+            s = _parse_yahoo(name, text)
+            if len(s) < 2:
+                raise ValueError("пустой ряд")
+            result = json.loads(text)['chart']['result'][0]
+            if result['meta']['symbol'].upper() != symbol.upper():
+                raise ValueError('Ответ относится к другому инструменту')
+            if name in ('GOLD', 'SPY', 'NVDA'):
+                quote = result['indicators']['quote'][0]
+                if any(len(quote[key]) != len(result['timestamp']) for key in ('open','high','low','close','volume')):
+                    raise ValueError('Неполные данные OHLCV')
+            return s
+        text, s, route = download_market(cache.name, url, checked)
+        pending = cache.with_suffix('.json.tmp')
+        pending.write_text(text, encoding="utf-8")
+        pending.replace(cache)
+        _log("YAHOO", name, "ok", f"{symbol}  n={len(s)}  last={s.index[-1].date()} {s.iloc[-1]:,.4g} · {route}")
         return s
     except Exception as e:                                    # noqa: BLE001
         if cache.exists():
             try:
                 s = _parse_yahoo(name, cache.read_text(encoding="utf-8"))
-                _log("YAHOO", name, "cache", f"сеть упала, старый кэш n={len(s)}")
+                _log("YAHOO", name, "cache", f"старый кэш n={len(s)} · {type(e).__name__}: {e}")
                 return s
             except Exception:                                 # noqa: BLE001
                 pass
