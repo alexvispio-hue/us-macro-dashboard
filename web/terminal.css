@@ -40,8 +40,9 @@ body:is([data-view=terminal],[data-view=lab],[data-view=institutions]) #workspac
 .tile .sketch{pointer-events:none;position:absolute;inset:0;z-index:4}
 @container(max-width:480px){.tile .bar select{max-width:54%}.tile .bar output{font-size:10px}}
 body[data-view=lab] .rangebar{display:none}
-body:is([data-view=monitor],[data-view=signals]) :is(.toolbar,.workspace-head,#syncbtn,.rangebar){display:none!important}
-body:is([data-view=monitor],[data-view=signals]) #workspace-special{margin:5px}
+body:is([data-view=monitor],[data-view=signals],[data-view=positions]) :is(.toolbar,.workspace-head,#syncbtn,.rangebar){display:none!important}
+body:is([data-view=monitor],[data-view=signals],[data-view=positions]) #workspace-special{margin:5px}
+.station .history .research-table-wrap{overflow:visible}
 .station .history{max-height:46vh;overflow:auto}
 .station .history th{position:sticky;top:0;background:#182132}
 .station .buckets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px;padding:12px}

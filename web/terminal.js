@@ -1,4 +1,4 @@
-  const terminalPages=['terminal','institutions','lab','signals','monitor'];
+  const terminalPages=['terminal','institutions','lab','signals','monitor','positions'];
   let terminalRange=null;
   const deskKey='macroview.desk.v2';
   let savedDesk={};
@@ -500,6 +500,67 @@
       }
     }
     update();
+  }
+
+  function renderPositions(card){
+    card.className='research-card station';
+    const list=(DASH.positioning||[]).filter(o=>o.rows.length);
+    if(!list.length){el(card,'p','Нет доступных отчётов CFTC.','note');return;}
+    const tools=el(card,'div','','bar');
+    el(tools,'strong','CFTC · Futures Only');
+    const contract=pick(tools,'Контракт CFTC',list.map(o=>[o.code,o.name]),list[0].code,()=>loadContract(0));
+    const traders=pick(tools,'Категория CFTC',[],'',draw);
+    const mode=pick(tools,'Тип позиций',[['net','Нетто'],['both','Лонг и шорт'],['oi','Открытый интерес'],['share','Нетто / OI, %']],'net',draw);
+    const period=pick(tools,'Глубина истории CFTC',[1,3,5,10].map(n=>[n,n+' г.']),'3',draw);
+    const info=el(card,'div','','readout');
+    const plot=el(card,'div','','labplot');
+    const description=el(card,'p','','note');
+    const summary=el(card,'div');
+    const help=el(card,'p','Позиции и открытый интерес (OI) даны в контрактах без опционов. Лонг и шорт относятся к выбранной группе, OI охватывает весь рынок. Нетто = лонг − шорт. Ранг рассчитан по нетто за выбранный период. Дата показывает срез позиций, отчёт публикуется позднее. ','note');
+    external(help,'Методика CFTC','https://www.cftc.gov/MarketReports/CommitmentsofTraders/index.htm');
+    if(list.length!==DASH.positioning.length)el(card,'p','Без отчётов · '+DASH.positioning.filter(o=>!o.rows.length).map(o=>o.name).join(', '),'note');
+    const current=()=>list.find(o=>o.code===contract.value);
+    const fmt=v=>v==null?'—':v.toLocaleString('ru-RU',{maximumFractionDigits:0});
+    function loadContract(index){
+      traders.replaceChildren(...current().groups.map((label,i)=>new Option(label,i)));
+      traders.value=String(index);draw();
+    }
+    function historyFor(asset,index){
+      const offset=2+2*index;
+      const end=asset.rows.at(-1)[0],from=(Number(end.slice(0,4))-Number(period.value))+end.slice(4);
+      return asset.rows.filter(r=>r[0]>from).map(r=>{
+        const long=r[offset],short=r[offset+1],net=long-short;
+        return {time:r[0],oi:r[1],long,short,net,share:100*net/r[1]};
+      });
+    }
+    function draw(){
+      specialChart?.remove();info.replaceChildren();summary.replaceChildren();
+      const asset=current(),rows=historyFor(asset,Number(traders.value)),now=rows.at(-1);
+      const both=mode.value==='both';
+      el(info,'b',asset.name+' · '+now.time);
+      el(info,'span','Лонг · '+fmt(now.long),'green');
+      el(info,'span','Шорт · '+fmt(now.short),'red');
+      el(info,'span','Нетто · '+fmt(now.net));
+      el(info,'span','OI · '+fmt(now.oi));
+      el(info,'span','Нетто / OI · '+percentText(now.share));
+      specialChart=LC.createChart(plot,baseOptions(true,{series:[]},true));
+      for(const field of both?['long','short']:[mode.value]){
+        const color=field==='long'?'#31c8a3':field==='short'?'#f06482':'#739ffe';
+        addSeries(specialChart,{type:both?'line':'area',color},{},true,rows.map(r=>({time:r.time,value:r[field]})));
+      }
+      specialChart.timeScale().fitContent();
+      description.textContent=rows[0].time+' — '+now.time+' · '+rows.length+' отчётов · '+asset.groups[Number(traders.value)]+' · ';
+      external(description,'CFTC '+asset.code,'https://publicreporting.cftc.gov/d/'+asset.report);
+      const add=dataTable(summary,['Контракт','Группа','Отчёт','Лонг','Шорт','Нетто','Δ за отчёт','OI','Ранг нетто']);
+      for(const item of list)item.groups.forEach((group,i)=>{
+        const series=historyFor(item,i),last=series.at(-1),prev=series.at(-2);
+        const rank=R.percentile(series.map(p=>p.net));
+        const cells=add(['',group,last.time,fmt(last.long),fmt(last.short),fmt(last.net),prev?fmt(last.net-prev.net):'—',fmt(last.oi),rank.toFixed(1)]);
+        btn(cells[0],item.name,()=>{contract.value=item.code;loadContract(i);tools.scrollIntoView({block:'center'});},asset===item&&i===Number(traders.value));
+        cells[5].className=last.net>=0?'green':'red';
+      });
+    }
+    loadContract(0);
   }
 
   function renderLab(card){
