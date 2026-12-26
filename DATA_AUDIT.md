@@ -1,7 +1,7 @@
 # Проверка дашборда
-Сборка: 2026-12-24 12:21
+Сборка: 2026-12-26 18:32
 
-Проверено уникальных панелей: 192; рядов в панелях: 209; точек: 239531.
+Проверено уникальных панелей: 201; рядов в панелях: 218; точек: 259934.
 
 Ошибок данных: 0. Ошибок загрузки: 0. Пропусков на кривой доходности: 0.
 
@@ -12,6 +12,11 @@
 | Панель | Ряд | Последнее наблюдение |
 |---|---|---|
 | cs | CS index | 2026-09-01 |
+| nvda-position | Лонг | 2026-12-18 |
+| nvda-position | Шорт | 2026-12-18 |
+| nvda-oi | Открытый интерес | 2026-12-18 |
+| nvda-oi | Открытый интерес в NVDA | 2026-12-18 |
+| nvda-short | Акций в шорте | 2026-11-30 |
 
 Четыре ряда BIS через FRED заканчиваются наблюдением за IV квартал 2025 года (FRED маркирует квартал датой 2025-10-01). Они показываются с предупреждением и не протягиваются до сегодняшней даты как новые наблюдения.
 
@@ -26,3 +31,6 @@
 - nasdaq_nvda_short. HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)
 - binance_nvda_position. 451 Client Error:  for url: https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=NVDAUSDT&period=1d&limit=30
 - binance_nvda_oi. 451 Client Error:  for url: https://fapi.binance.com/futures/data/openInterestHist?symbol=NVDAUSDT&period=1d&limit=30
+- nvda-position. Предыдущие данные за 2026-12-18
+- nvda-oi. Предыдущие данные за 2026-12-18
+- nvda-short. Предыдущие данные за 2026-11-30
