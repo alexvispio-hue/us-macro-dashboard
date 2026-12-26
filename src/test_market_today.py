@@ -9,6 +9,12 @@ import market_today as M
 
 
 class MarketTodayTests(unittest.TestCase):
+    def test_partial_session_at_ny_time(self):
+        ny = pd.Timestamp('2026-07-14 15:59',tz='America/New_York')
+        self.assertTrue(M.provisional_session('2026-07-14',ny))
+        self.assertFalse(M.provisional_session('2026-07-13',ny))
+        self.assertFalse(M.provisional_session('2026-07-14',ny+pd.Timedelta(minutes=1)))
+
     def test_breadth_uses_all_three_groups_and_ignores_invalid_dates(self):
         year = dt.date.today().year - 1
         text = ('Date,Advances,Declines,Unchanged\n'

@@ -15,7 +15,7 @@
     sync:savedDesk.sync!==false,watch:savedDesk.watch!==false,
     views:savedDesk.views||{},marks:savedDesk.marks||{},rail:savedDesk.rail,
     folded:!!savedDesk.folded,stack:savedDesk.stack!==false,split:savedDesk.split||0.62,
-    drawings:savedDesk.drawings||{}
+    drawings:savedDesk.drawings||{},indicators:savedDesk.indicators||{},logs:savedDesk.logs||{}
   };
   function saveDesk(){
     try{storage.setItem(deskKey,JSON.stringify(deskState));}catch{notice('Не удалось сохранить раскладку');}
@@ -50,6 +50,47 @@
   grip.onlostpointercapture=saveDesk;
   const pointValue=p=>p?.value??p?.close;
   const choices=catalogue.map(o=>[o.key,o.title]);
+  const quick=el(document.body,'dialog','','quick');
+  quick.setAttribute('aria-label','Быстрый переход');
+  const quickInput=el(quick,'input');
+  quickInput.type='search';quickInput.placeholder='Раздел или график · FINRA, VIX, инфляция…';
+  quickInput.setAttribute('aria-label','Поиск по всем графикам');
+  const results=el(quick,'div','','results');
+  el(quick,'small','↑ ↓ Выбор    ·    Enter Открыть    ·    Esc Закрыть');
+  let selected=0, quickChoose=null;
+  function searchAll(){
+    const query=quickInput.value.toLowerCase().trim().split(/\s+/);
+    const matches=s=>query.every(q=>s.toLowerCase().includes(q));
+    const pages=PAGES.map((v,i)=>({title:v.title,type:'Раздел',go:()=>navigate(i)})).filter(p=>matches(p.title));
+    const series=catalogue.filter(o=>matches([o.title,o.panel.id,o.spec.name,...(o.panel.source_ids||[])].join(' ')))
+      .map(o=>({title:o.title,type:'График',go:()=>quickChoose?quickChoose(o.key):viewMarket(o.panel.id,o.key)}));
+    const items=query[0]?[...pages,...series]:[...series.filter(s=>settings.favorites.some(id=>s.title.startsWith(panelIndex.get(id)?.title))),...pages,...series];
+    results.replaceChildren();selected=0;
+    for(const entry of items.slice(0,75)){
+      const b=btn(results,'',()=>{quick.close();entry.go();},!results.children.length);
+      el(b,'span',entry.title);el(b,'small',entry.type);
+    }
+    if(!items.length)el(results,'p','Совпадений нет');
+    results.scrollTop=0;
+  }
+  function openQuick(){
+    if(document.querySelector('dialog[open]')||document.getElementById('modal').classList.contains('open'))return;
+    quickInput.value='';searchAll();quick.showModal();quickInput.focus();
+  }
+  quickInput.oninput=searchAll;
+  quickInput.onkeydown=e=>{
+    const buttons=results.querySelectorAll('button');
+    if(!buttons.length)return;
+    if(e.key==='Enter'){e.preventDefault();buttons[selected].click();return;}
+    if(!['ArrowDown','ArrowUp'].includes(e.key))return;
+    e.preventDefault();buttons[selected].classList.remove('active');
+    selected=(selected+(e.key==='ArrowDown'?1:-1)+buttons.length)%buttons.length;
+    buttons[selected].classList.add('active');buttons[selected].scrollIntoView({block:'nearest'});
+  };
+  document.getElementById('quick-search').onclick=openQuick;
+  document.addEventListener('keydown',e=>{
+    if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'){e.preventDefault();openQuick();}
+  });
   function renderTerminal(card){
     card.className='research-card station';
     if(!catalogue.length){el(card,'p','Нет загруженных рядов');return;}
@@ -67,6 +108,7 @@
     function choose(key){
       state.keys[active]=key;draw();
     }
+    quickChoose=choose;
     function controls(){
       tools.replaceChildren();
       el(tools,'strong','Графики');
@@ -166,6 +208,30 @@
         const chart=LC.createChart(plot,baseOptions(true,{series:[]},true));
         const api=addSeries(chart,{...o.spec,scale:'right',type:o.spec.data[0].close!=null?'candles':'line'},o.panel,true,o.spec.data);
         const item={chart,api,tile,o,output,show};charts.push(item);
+        const averages=['SMA 20','SMA 50','SMA 200','EMA 20','EMA 50','EMA 200'].filter(name=>Number(name.split(' ')[1])<=o.spec.data.length);
+        let overlay=null;
+        function setOverlay(name){
+          if(overlay){chart.removeSeries(overlay);overlay=null;}
+          if(!averages.includes(name))return;
+          const [method,period]=name.split(' ');
+          overlay=chart.addSeries(LC.LineSeries,{priceScaleId:'right',priceLineVisible:false,
+            lineWidth:1,color:'#f7bc53',title:name});
+          overlay.setData(R.averageLine(o.spec.data,method,Number(period)));
+        }
+        const average=state.indicators[o.key];
+        if(averages.length){
+          pick(bar,'Средняя на графике '+(i+1),[['','Без средней'],...averages.map(name=>[name,name])],
+            averages.includes(average)?average:'',name=>{state.indicators[o.key]=name;setOverlay(name);saveDesk();});
+          setOverlay(average);
+        }
+        if(o.spec.data.every(p=>(p.low??pointValue(p))>0)){
+          const logarithm=()=>chart.priceScale('right').applyOptions({mode:state.logs[o.key]?LC.PriceScaleMode.Logarithmic:LC.PriceScaleMode.Normal});
+          const toggle=btn(bar,'Лог',()=>{
+            state.logs[o.key]=!state.logs[o.key];toggle.classList.toggle('active',state.logs[o.key]);
+            logarithm();saveDesk();repaint();
+          },state.logs[o.key]);
+          toggle.title='Логарифмическая шкала';logarithm();
+        }
         if(i===0&&state.count===2&&state.stack){
           const splitter=el(tile,'div','','splitter');
           splitter.onpointerdown=e=>splitter.setPointerCapture(e.pointerId);
@@ -234,7 +300,7 @@
       choose(catalogue[(index+(e.key==='ArrowUp'?-1:1)+catalogue.length)%catalogue.length].key);
     }
     draw();document.addEventListener('keydown',keydown);
-    return ()=>{terminalRange=null;document.removeEventListener('keydown',keydown);dispose();};
+    return ()=>{quickChoose=null;terminalRange=null;document.removeEventListener('keydown',keydown);dispose();};
   }
 
   const rowsFor=id=>panelIndex.get(id)?.series[0]?.data||[];
@@ -253,17 +319,18 @@
     const estimates=[
       ['Goldman Sachs','2026-11-19','Декабрь 2027',8700,'https://www.goldmansachs.com/insights/articles/us-stocks-predicted-to-extend-historic-rally-as-gains-moderate/'],
       ['UBS','2026-12-03','Декабрь 2027',8200,'https://www.ubs.com/global/en/wealthmanagement/insights/marketnews/article.4091247.html'],
+      ['UBS','2026-12-21','Декабрь 2027',7700,'https://www.ubs.com/global/en/wealthmanagement/chief-investment-office/articles-adp/global/en/wealthmanagement/insights/chief-investment-office/house-view/2026/weekly-key-messages.html'],
       ['UBS','2026-12-03','Июнь 2027',8000,'https://www.ubs.com/global/en/wealthmanagement/insights/marketnews/article.4091247.html'],
       ['Morgan Stanley','2026-11-18','12 месяцев с ноября 2026',8700,'https://www.morganstanley.com/insights/articles/stock-market-investment-outlook-2027']
     ];
-    const spx=rowsFor('today-spx').at(-1);
+    const spx=(DASH.study?.spx||rowsFor('today-spx')).at(-1);
     const controls=el(card,'div','','bar');
     el(controls,'strong','Цели S&P 500');
     const horizons=[...new Set(estimates.map(r=>r[2]))];
     const horizon=pick(controls,'Горизонт прогноза',horizons.map(h=>[h,h]),horizons[0],update);
     const summary=el(card,'div','','readout');
     const table=el(card,'div');
-    el(card,'p','Цели внесены вручную по датированным публикациям. Разница рассчитана от закрытия индекса до цели. Медиана учитывает последнюю оценку каждого дома на выбранный срок.','note');
+    el(card,'p','Цели внесены вручную по открытым публикациям. Одна строка на организацию и срок. Медиана учитывает последние внесённые оценки. Изменение цели указано в пунктах, разница с закрытием индекса в процентах.','note');
     function update(){
       const rows=estimates.filter(r=>r[2]===horizon.value).sort((a,b)=>a[1].localeCompare(b[1]));
       const latest=[...new Map(rows.map(r=>[r[0],r[3]])).values()].sort((a,b)=>a-b);
@@ -272,12 +339,23 @@
       el(summary,'b',spx?'S&P 500 · '+fmtNum(spx.value)+' · '+spx.time:'Нет закрытия S&P 500');
       el(summary,'span','Оценок · '+latest.length);
       if(latest.length>1)el(summary,'span','Медиана · '+fmtNum((latest[mid]+latest[Math.floor((latest.length-1)/2)])/2));
-      const add=dataTable(table,['Организация','Публикация','Горизонт','Цель, п.','К закрытию','Источник']);
-      for(const [house,date,h,target,url] of rows.reverse()){
+      const add=dataTable(table,['Организация','Публикация','Горизонт','Цель, п.','Пересмотр','К закрытию','Источник']);
+      const current=new Map(rows.map(row=>[row[0],row]));
+      for(const [house,date,h,target,url] of current.values()){
         const diff=spx?.value>0?100*(target/spx.value-1):null;
-        const cells=add([house,date,h,target,percentText(diff),'']);
-        if(diff)cells[4].className=diff>0?'green':'red';
-        external(cells[5],'Оригинал',url);
+        const prior=rows.filter(r=>r[0]===house&&r[1]<date).at(-1);
+        const change=prior?target-prior[3]:null;
+        const cells=add([house,date,h,target,change>0?'+'+change:change,percentText(diff),'']);
+        if(change)cells[4].className=change>0?'green':'red';
+        if(diff)cells[5].className=diff>0?'green':'red';
+        external(cells[6],'Оригинал',url);
+      }
+      if(rows.length>current.size){
+        const history=el(table,'details');el(history,'summary','История пересмотров');
+        const row=dataTable(history,['Организация','Дата','Цель, п.','Источник']);
+        for(const [house,date,,target,url] of rows.reverse()){
+          if(rows.filter(r=>r[0]===house).length>1)external(row([house,date,target,''])[3],'Оригинал',url);
+        }
       }
     }
     update();
@@ -414,8 +492,7 @@
     update();
   }
 
-  function viewMarket(id){
-    const key=firstKey(id);
+  function viewMarket(id,key=firstKey(id)){
     if(!key){notice('Нет истории для графика');return;}
     deskState.keys[0]=key;saveDesk();navigate(PAGES.findIndex(p=>p.kind==='terminal'));
   }
@@ -478,7 +555,7 @@
     const body=el(card,'div');
     function update(){
       body.replaceChildren();
-      const calendar=rowsFor('today-spx');
+      const calendar=DASH.study?.spx||rowsFor('today-spx');
       if(!calendar.length){el(body,'p','Нет календаря S&P 500.','note');return;}
       const bench=R.alignedMoves(calendar,calendar,steps);
       const vs=relative.value==='vs',j=steps.indexOf(Number(sort.value));

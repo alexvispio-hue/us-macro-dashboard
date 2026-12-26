@@ -60,6 +60,12 @@ def clean(series):
     return series.replace([np.inf, -np.inf], np.nan).dropna().sort_index()
 
 
+def provisional_session(session, now=None):
+    """Treat early closes conservatively until 16:00 New York time."""
+    now = pd.Timestamp.now(tz='America/New_York') if now is None else now
+    return session == now.date().isoformat() and now.hour < 16
+
+
 def close_change(series, sessions):
     closes = series.reindex(sessions)
     if len(closes) != 2 or closes.isna().any() or closes.iloc[0] <= 0:

@@ -92,3 +92,9 @@ console.log('OK: anchored profile volume, POC and value area, after-close event 
   assert.equal(R.regimes({output:months,prices:months.filter((_,i)=>i!==12),spx:months},3).length,2);
 }
 console.log('OK: forward windows, drawdowns, crossings, gaps, ranks and cycle dates');
+{
+  const prices=[10,20,30,20,10].map((close,i)=>({time:i,close}));
+  assert.deepEqual(plain(R.averageLine(prices,'EMA',3)),[{time:2,value:20},{time:3,value:20},{time:4,value:15}]);
+  assert.equal(R.averageLine(prices,'SMA',3).at(-1).value,20);
+  assert.equal(R.averageLine(prices,'EMA',6).length,0);
+}

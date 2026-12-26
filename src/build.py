@@ -191,6 +191,10 @@ def main() -> int:
 
     workspaces = catalogue.build(raw, columns, markets)
     today = market_today.build(raw, workspaces)
+    today['provisional'] = market_today.provisional_session(today.get('session'))
+    study_spx = raw.get('SPX')
+    if today['provisional']:
+        study_spx = study_spx.loc[study_spx.index < today['session']]
     payload = {
         "generated": dt.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "displayStart": derive.DISPLAY_START,
@@ -199,13 +203,13 @@ def main() -> int:
         "workspaces": [today, *workspaces, nvidia.build()],
         "calendar": event_calendar.build(),
         "study": {name: derive.to_points(series, start=C.START_DATE) for name, series in [
-            ('spx', raw.get('SPX')), ('vix', derive.vix_series(raw)),
+            ('spx', study_spx), ('vix', derive.vix_series(raw)),
             ('output', raw.get('INDPRO')), ('prices', raw.get('CPIAUCSL'))]},
         "diagnostics": sources.DIAG,
     }
 
     previous = None
-    if os.getenv('GITHUB_ACTIONS') == 'true':
+    if os.getenv('GITHUB_ACTIONS') == 'true' or ('--refresh' in args and (ROOT/'index.html').exists()):
         previous = history.published_snapshot(ROOT / 'index.html')
     elif OUT_JSON.exists():
         try:

@@ -30,6 +30,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements.txt
       - run: python -m unittest discover -s src
+      - run: node src/test_market_ui.cjs
+      - run: node src/test_interaction_ui.cjs
       - run: node src/test_research.cjs
       - name: Fetch and validate
         env:

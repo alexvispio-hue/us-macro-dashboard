@@ -194,6 +194,19 @@
       return base>0&&Number.isFinite(last)?100*(last/base-1):null;
     });
   }
-  root.MacroResearch={KEY,load,save,validRange,comparison,csv,move,volumeProfile,eventReaction,
+  function averageLine(data,method,length){
+    if(!['SMA','EMA'].includes(method)||!Number.isInteger(length)||length<2)return [];
+    const result=[],values=data.map(p=>p.value??p.close);
+    let total=0,avg=0;
+    for(let i=0;i<values.length;i++){
+      total+=values[i];
+      if(i>=length)total-=values[i-length];
+      if(i<length-1)continue;
+      avg=method==='SMA'||i===length-1?total/length:avg+2*(values[i]-avg)/(length+1);
+      result.push({time:data[i].time,value:avg});
+    }
+    return result;
+  }
+  root.MacroResearch={KEY,load,save,validRange,comparison,csv,move,volumeProfile,eventReaction,averageLine,
     summarize,study,regimes,percentile,alignedMoves};
 })(typeof window!=='undefined'?window:globalThis);

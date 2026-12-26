@@ -29,18 +29,56 @@ def inspect(payload):
                 last=data[-1].get('value',data[-1].get('close'))
                 if abs(last-row['lastRaw'])>.001:errors.append({**key,'issue':'last_value_mismatch'})
             if any('open' in d and not (d['low']<=d['open']<=d['high'] and d['low']<=d['close']<=d['high'] and d.get('volume',0)>=0) for d in data):errors.append({**key,'issue':'invalid_ohlcv'})
+    for name,rows in payload.get('study',{}).items():
+        key = dict(panel='study',series=name)
+        dates=[r['time'] for r in rows]
+        if not dates:
+            errors.append({**key,'issue':'empty'})
+        elif dates!=sorted(set(dates)):
+            errors.append({**key,'issue':'dates_unsorted_or_duplicated'})
+        elif dates[-1]>today:
+            errors.append({**key,'issue':'future_observation','date':dates[-1]})
+        if any(not math.isfinite(r['value']) for r in rows):
+            errors.append({**key,'issue':'non_finite_value'})
+    for contract in payload.get('positioning',[]):
+        key = dict(panel='positions',series=contract['name'])
+        rows=contract['rows']
+        if not rows:
+            unavailable.append({**key,'issue':'empty'})
+            continue
+        if dt.date.today() - dt.date.fromisoformat(rows[-1][0]) > dt.timedelta(days=15):
+            stale.append({**key,'asof':rows[-1][0]})
+        if contract['code']=='088691':
+            by_date={r[0]:r for r in rows}
+            for entry in payload['markets'].get('cot',[]):
+                row=by_date.get(entry['asof'])
+                if row and entry['value']!={'Long':row[2],'Short':row[3],'Net':row[2]-row[3]}[entry['name']]:
+                    errors.append({**key,'issue':'gold_mismatch','date':row[0]})
     failed=[{'kind':d['kind'],'name':d['name'],'status':d['status']} for d in payload.get('diagnostics',[]) if d['status'] in ('fail','skip')]
     missing_curve=[{'curve':c['name'],'tenor':v['tenor']} for c in payload['markets']['curves'] for v in c['values'] if v['value'] is None]
     warnings=[d for d in payload.get('diagnostics',[]) if d['status']=='warning']
     return dict(generated=payload['generated'],panels=len(panels),series=series_count,points=points,errors=errors,stale=stale,unavailable=unavailable,source_failures=failed,source_warnings=warnings,missing_curve_points=missing_curve)
 
 def main():
-    report=inspect(json.loads((ROOT/'data/dashboard.json').read_text(encoding='utf-8')))
+    payload=json.loads((ROOT/'data/dashboard.json').read_text(encoding='utf-8'))
+    report=inspect(payload)
     (ROOT/'data/audit-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
-    lines=['# Проверка дашборда',f"Сборка: {report['generated']}",'',f"Проверено уникальных панелей: {report['panels']}; рядов в панелях: {report['series']}; точек: {report['points']}.",'',f"Ошибок данных: {len(report['errors'])}. Ошибок загрузки: {len(report['source_failures'])}. Пропусков на кривой доходности: {len(report['missing_curve_points'])}.",'','Проверены пустые ряды, NaN/Infinity, дубликаты и порядок дат, будущие наблюдения, согласованность последнего значения, допустимость OHLC и объёмов. Проверка использует опубликованную сборку; корректность каждого значения у внешнего поставщика не подтверждает.','','## Свежесть','']
+    lines=['# Проверка дашборда',f"Сборка от {report['generated']}",'',
+           f"Проверено {report['panels']} панелей, {report['series']} рядов и {report['points']} точек.",
+           f"Ошибок данных — {len(report['errors'])}. Ошибок загрузки — {len(report['source_failures'])}. "
+           f"Пропусков на кривой доходности — {len(report['missing_curve_points'])}.",'',
+           'Аудит проверяет полноту рядов, порядок дат, конечность значений, сводки и свечи OHLCV. '
+           'Для золота сравниваются позиции в двух представлениях CFTC за общую дату. '
+           'Проверка не подтверждает точность каждого значения у поставщика.','','## Свежесть','']
     lines+=['| Панель | Ряд | Последнее наблюдение |','|---|---|---|']
     lines += [f"| {r['panel']} | {r['series']} | {r['asof']} |" for r in report['stale']]
-    lines += ['','Четыре ряда BIS через FRED заканчиваются наблюдением за IV квартал 2025 года (FRED маркирует квартал датой 2025-10-01). Они показываются с предупреждением и не протягиваются до сегодняшней даты как новые наблюдения.','','## Интерфейс','', 'Проверены колесо мыши над отдельным графиком, независимость соседних панелей, сохранение отдельных диапазонов, дневной/недельный режим, поиск, все разделы и полноэкранный график. Синхронизация по умолчанию выключена; включается только кнопкой «Связать». Глобальные кнопки диапазона по-прежнему применяются ко всем графикам раздела.','', 'Исправлены смещение оверлея в полном экране, календарный период YoY/3m при пропущенных наблюдениях, проверка частоты исходных месячных рядов, дата ставки ФРС и требования к M2 на конец квартала.','']
+    lines += ['','## Дополнительные данные','',
+              f"Выпусков инвестдомов — {len(payload.get('briefings', []))}.",
+              f"Контрактов CFTC с историей — {sum(bool(c['rows']) for c in payload.get('positioning', []))}.",'']
+    for name,rows in payload.get('study',{}).items():
+        if rows:
+            lines.append(f"- {name} · {len(rows)} наблюдений с {rows[0]['time']} по {rows[-1]['time']}")
+    lines.append('')
     if report['source_warnings']:
         lines += ['## Предупреждения поставщиков', '']
         lines += [f"- {d['name']}. {d['detail']}" for d in report['source_warnings']]
@@ -53,6 +91,7 @@ def main():
     (ROOT/'DATA_AUDIT.md').write_text('\n'.join(lines),encoding='utf-8')
     print(json.dumps(report,ensure_ascii=True,indent=2))
     issue_names = {
+        'gold_mismatch': 'данные о позициях по золоту расходятся',
         'empty': 'пустой ряд',
         'dates_unsorted_or_duplicated': 'нарушен порядок дат или есть дубликаты',
         'future_observation': 'наблюдение с будущей датой',

@@ -222,6 +222,7 @@
 </aside>
 <header>
   <button id="nav-toggle" aria-label="Скрыть или показать меню">☰</button>
+  <button id="quick-search" title="Поиск по графикам и разделам · Ctrl+K">Поиск <kbd>Ctrl K</kbd></button>
   <h1>Macroview</h1><span class="top-tag">TERMINAL</span>
   <span class="meta" id="meta"></span>
   <span class="hint">двойной клик по панели — развернуть</span>
@@ -540,7 +541,7 @@ const DASH = /*__DATA__*/;
         }
         cards.appendChild(button);
       }
-      heading('Рынок США',entry.session?'Последняя сессия S&P 500 · '+entry.session:'Последняя сессия S&P 500 недоступна');
+      heading('Рынок США',entry.session?(entry.provisional?'Внутри сессии · предварительно · ':'Последняя сессия S&P 500 · ')+entry.session:'Последняя сессия S&P 500 недоступна');
       for(const item of entry.metrics){
         const detail=item.previousDate?'Δ '+format(item.delta,item.changeUnit,true)+' к '+item.previousDate:'';
         metric(item.title,format(item.value,item.unit),detail,item.date||'Нет наблюдений',item.panel,
