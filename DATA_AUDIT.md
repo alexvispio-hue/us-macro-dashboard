@@ -1,5 +1,5 @@
 # Проверка дашборда
-Сборка от 2026-12-26 18:40
+Сборка от 2026-12-26 22:25
 
 Проверено 201 панелей, 218 рядов и 259934 точек.
 Ошибок данных — 0. Ошибок загрузки — 0. Пропусков на кривой доходности — 0.
@@ -11,6 +11,11 @@
 | Панель | Ряд | Последнее наблюдение |
 |---|---|---|
 | cs | CS index | 2026-09-01 |
+| nvda-position | Лонг | 2026-12-18 |
+| nvda-position | Шорт | 2026-12-18 |
+| nvda-oi | Открытый интерес | 2026-12-18 |
+| nvda-oi | Открытый интерес в NVDA | 2026-12-18 |
+| nvda-short | Акций в шорте | 2026-11-30 |
 
 ## Дополнительные данные
 
@@ -27,4 +32,6 @@
 - nasdaq_nvda_short. HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)
 - binance_nvda_position. 451 Client Error:  for url: https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=NVDAUSDT&period=1d&limit=30
 - binance_nvda_oi. 451 Client Error:  for url: https://fapi.binance.com/futures/data/openInterestHist?symbol=NVDAUSDT&period=1d&limit=30
-- Goldman Sachs. Лента не обновилась · ReadTimeoutError
+- nvda-position. Предыдущие данные за 2026-12-18
+- nvda-oi. Предыдущие данные за 2026-12-18
+- nvda-short. Предыдущие данные за 2026-11-30
