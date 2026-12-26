@@ -30,6 +30,7 @@ import event_calendar       # noqa: E402
 import nvidia               # noqa: E402
 import catalogue            # noqa: E402
 import history              # noqa: E402
+import briefings
 
 ROOT = HERE.parent
 TEMPLATE = ROOT / "web" / "index.html"
@@ -207,6 +208,7 @@ def main() -> int:
             previous = json.loads(OUT_JSON.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             pass
+    payload['briefings'] = briefings.build((previous or {}).get('briefings', []))
     history.annotate(payload, raw)
     if previous:
         history.preserve_optional(previous, payload)

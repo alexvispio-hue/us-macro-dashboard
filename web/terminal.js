@@ -237,15 +237,84 @@
     return ()=>{terminalRange=null;document.removeEventListener('keydown',keydown);dispose();};
   }
 
+  const rowsFor=id=>panelIndex.get(id)?.series[0]?.data||[];
+  const percentText=n=>Number.isFinite(n)?(n>0?'+':'')+n.toFixed(2)+'%':'—';
+  function dataTable(parent,headers){
+    const table=el(el(parent,'div','','research-table-wrap'),'table','','research-table');
+    const head=el(el(table,'thead'),'tr');
+    headers.forEach(label=>el(head,'th',label));
+    const body=el(table,'tbody');
+    return cells=>{
+      const tr=el(body,'tr');
+      return cells.map(v=>el(tr,'td',v??'—'));
+    };
+  }
+  function renderForecasts(card){
+    const estimates=[
+      ['Goldman Sachs','2026-11-19','Декабрь 2027',8700,'https://www.goldmansachs.com/insights/articles/us-stocks-predicted-to-extend-historic-rally-as-gains-moderate/'],
+      ['UBS','2026-12-03','Декабрь 2027',8200,'https://www.ubs.com/global/en/wealthmanagement/insights/marketnews/article.4091247.html'],
+      ['UBS','2026-12-03','Июнь 2027',8000,'https://www.ubs.com/global/en/wealthmanagement/insights/marketnews/article.4091247.html'],
+      ['Morgan Stanley','2026-11-18','12 месяцев с ноября 2026',8700,'https://www.morganstanley.com/insights/articles/stock-market-investment-outlook-2027']
+    ];
+    const spx=rowsFor('today-spx').at(-1);
+    const controls=el(card,'div','','bar');
+    el(controls,'strong','Цели S&P 500');
+    const horizons=[...new Set(estimates.map(r=>r[2]))];
+    const horizon=pick(controls,'Горизонт прогноза',horizons.map(h=>[h,h]),horizons[0],update);
+    const summary=el(card,'div','','readout');
+    const table=el(card,'div');
+    el(card,'p','Цели внесены вручную по датированным публикациям. Разница рассчитана от закрытия индекса до цели. Медиана учитывает последнюю оценку каждого дома на выбранный срок.','note');
+    function update(){
+      const rows=estimates.filter(r=>r[2]===horizon.value).sort((a,b)=>a[1].localeCompare(b[1]));
+      const latest=[...new Map(rows.map(r=>[r[0],r[3]])).values()].sort((a,b)=>a-b);
+      const mid=Math.floor(latest.length/2);
+      summary.replaceChildren();table.replaceChildren();
+      el(summary,'b',spx?'S&P 500 · '+fmtNum(spx.value)+' · '+spx.time:'Нет закрытия S&P 500');
+      el(summary,'span','Оценок · '+latest.length);
+      if(latest.length>1)el(summary,'span','Медиана · '+fmtNum((latest[mid]+latest[Math.floor((latest.length-1)/2)])/2));
+      const add=dataTable(table,['Организация','Публикация','Горизонт','Цель, п.','К закрытию','Источник']);
+      for(const [house,date,h,target,url] of rows.reverse()){
+        const diff=spx?.value>0?100*(target/spx.value-1):null;
+        const cells=add([house,date,h,target,percentText(diff),'']);
+        if(diff)cells[4].className=diff>0?'green':'red';
+        external(cells[5],'Оригинал',url);
+      }
+    }
+    update();
+  }
   function renderInstitutions(card){
     card.className='research-card station';
+    const tabs=el(card,'div','','bar');
+    el(tabs,'strong','Аналитика инвестдомов');
+    const feed=el(card,'div'),targets=el(card,'div'),reviews=el(card,'div');
+    const sections=[['Выпуски',feed],['Прогнозы S&P 500',targets],['Обзоры',reviews]];
+    const buttons=sections.map(([title],i)=>btn(tabs,title,()=>show(i)));
+    function show(i){
+      sections.forEach(([,node],j)=>{node.hidden=i!==j;buttons[j].classList.toggle('active',i===j);});
+    }
+    const releases=DASH.briefings||[];
+    const filters=el(feed,'div','','bar');
+    const house=pick(filters,'Источник выпусков',[['','Все организации'],...[...new Set(releases.map(x=>x.house))].map(x=>[x,x])],'',drawFeed);
+    const gridFeed=el(feed,'div','','briefs');
+    function drawFeed(){
+      gridFeed.replaceChildren();
+      for(const item of releases.filter(x=>!house.value||house.value===x.house)){
+        const row=el(gridFeed,'article');
+        el(row,'small',item.house+' · '+item.date);
+        el(row,'h3',item.title);
+        external(row,'Страница подкаста',item.url);
+      }
+      if(!gridFeed.children.length)el(gridFeed,'p','Пока нет доступных выпусков.');
+    }
+    drawFeed();renderForecasts(targets);show(releases.length?0:1);
+    card=reviews;
     const reports=[
       ['Goldman Sachs','15.12.2026','Акции','2027','Прибыли растут медленнее','Аналитики ожидают замедления роста прибыли. Снижение оценок акций оставляет возможности для инвесторов, хотя темпы роста доходов компаний уже близки к пику.','https://www.goldmansachs.com/insights/goldman-sachs-exchanges/finding-balance-and-opportunity-in-a-more-demanding-market'],
       ['BlackRock Investment Institute','Обзор на 2027 год','Акции','2027','От расходов на ИИ к результатам','В фокусе компании, которые превращают внедрение ИИ в рост выручки и производительности. Институт отдаёт предпочтение акциям США относительно базового веса в портфеле.','https://www.blackrock.com/us/individual/insights/blackrock-investment-institute/outlook'],
-      ['Morgan Stanley Research','18.11.2026','Акции','Конец 2027','S&P 500 · 8 700 пунктов','Базовый сценарий опирается на устойчивость экономики, рост корпоративной прибыли и снижение оценок акций. Цель относится к концу 2027 года.','https://www.morganstanley.com/insights/articles/stock-market-investment-outlook-2027'],
+      ['Morgan Stanley Research','18.11.2026','Акции','12 месяцев','S&P 500 · 8 700 пунктов','Базовый сценарий опирается на устойчивость экономики и рост корпоративной прибыли. Горизонт оценки отсчитывается от середины ноября 2026 года.','https://www.morganstanley.com/insights/articles/stock-market-investment-outlook-2027'],
       ['J.P. Morgan Asset Management','19.10.2026','Портфель','10–15 лет','Портфель 60/40 · 7% годовых','Долгосрочная оценка средней годовой доходности портфеля из 60% акций и 40% облигаций в долларах США. Горизонт оценки охватывает несколько рыночных циклов.','https://am.jpmorgan.com/us/en/asset-management/institutional/about-us/media/press-releases/jp-morgan-releases-2027-long-term-capital-market-assumptions/']
     ];
-    const bar=el(card,'div','','bar');el(bar,'strong','Аналитика инвестдомов');
+    const bar=el(card,'div','','bar');
     const filter=pick(bar,'Инвестдом',[['','Все организации'],...reports.map(r=>[r[0],r[0]])],'',refresh);
     const topic=pick(bar,'Тема',[['','Все темы'],['Акции','Акции'],['Портфель','Портфель']],'',refresh);
     el(card,'p','Подборка открытых публикаций · декабрь 2026. Краткие пересказы на русском. Мнения относятся к дате обзора. Подборка обновляется вручную.','note');
