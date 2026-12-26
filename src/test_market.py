@@ -10,6 +10,38 @@ import market
 import sources
 
 class MarketTests(unittest.TestCase):
+    def test_terminal_candle_audit(self):
+        import audit_data
+        bar=['2024-01-02',20,24,17,18,150]
+        row={'name':'SPX','data':[{'time':bar[0],'value':18}]}
+        payload={'generated':'2024-01-03','markets':{'columns':[],'curves':[]},
+                 'columns':[{'panels':[{'id':'spx','series':[row]}]}],'candles':{'spx':[bar]}}
+        self.assertFalse(audit_data.inspect(payload)['errors'])
+        bar[4]=19
+        self.assertEqual(audit_data.inspect(payload)['errors'][0]['issue'],'candle_close_mismatch')
+        bar[5]=-1
+        self.assertEqual(audit_data.inspect(payload)['errors'][0]['issue'],'invalid_ohlcv')
+        payload['candles']['spx']=[]
+        self.assertEqual(audit_data.inspect(payload)['errors'][0]['issue'],'candle_coverage')
+
+    def test_terminal_uses_only_matching_cached_candles(self):
+        days = pd.date_range('2026-01-05',periods=2)
+        candles = pd.DataFrame([[50,54,49,53,123],[52,56,50,51,170]],
+                               index=days,columns=['open','high','low','close','volume'])
+        with patch.object(market,'bars',return_value=candles) as fetch, patch.object(sources,'_log'):
+            points=[{'time':'2026-01-05','value':53},{'time':'2026-01-06','value':51}]
+            payload={'columns':[{'panels':[{'id':'today-spx','series':[{'data':points}]}]}]}
+            extra=market.chart_candles(payload)
+            fetch.assert_called_once_with('SPX','^GSPC',cached_only=True)
+            self.assertEqual(extra['today-spx'][-1],['2026-01-06',52,56,50,51,170])
+            points[-1]['value']=52
+            self.assertEqual(market.chart_candles(payload),{})
+            points.pop()
+            self.assertEqual(len(market.chart_candles(payload)['today-spx']),1)
+            points.append({'time':'2026-01-07','value':51})
+            self.assertEqual(market.chart_candles(payload),{})
+            self.assertEqual(market.chart_candles({}),{})
+
     def test_invalid_vendor_candle_is_excluded_with_warning(self):
         quote = dict(open=[10, 5], high=[12, 12], low=[9, 9],
                      close=[11, 11], volume=[100, 200])

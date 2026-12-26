@@ -29,6 +29,20 @@ def inspect(payload):
                 last=data[-1].get('value',data[-1].get('close'))
                 if abs(last-row['lastRaw'])>.001:errors.append({**key,'issue':'last_value_mismatch'})
             if any('open' in d and not (d['low']<=d['open']<=d['high'] and d['low']<=d['close']<=d['high'] and d.get('volume',0)>=0) for d in data):errors.append({**key,'issue':'invalid_ohlcv'})
+    for pid,bars in payload.get('candles',{}).items():
+        key={'panel':pid,'series':'OHLCV'}
+        quotes=panels[pid]['series'][0]['data'] if pid in panels else []
+        if not quotes or len(bars)!=len(quotes):
+            errors.append({**key,'issue':'candle_coverage'})
+            continue
+        for bar,quote in zip(bars,quotes):
+            if (len(bar)!=6 or not all(isinstance(v,(float,int)) and math.isfinite(v) for v in bar[1:])
+                    or not (bar[3]<=bar[1]<=bar[2] and bar[3]<=bar[4]<=bar[2] and bar[5]>=0)):
+                errors.append({**key,'issue':'invalid_ohlcv','date':quote['time']})
+                break
+            if bar[0]!=quote['time'] or abs(bar[4]-quote['value'])>.0001:
+                errors.append({**key,'issue':'candle_close_mismatch','date':quote['time']})
+                break
     for name,rows in payload.get('study',{}).items():
         key = dict(panel='study',series=name)
         dates=[r['time'] for r in rows]

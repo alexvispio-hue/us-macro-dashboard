@@ -93,6 +93,24 @@ console.log('OK: anchored profile volume, POC and value area, after-close event 
 }
 console.log('OK: forward windows, drawdowns, crossings, gaps, ranks and cycle dates');
 {
+  const bars=[
+    {time:'2024-02-28',open:18,high:24,low:14,close:22,volume:11},
+    {time:'2024-02-29',open:22,high:29,low:20,close:25,volume:12},
+    {time:'2024-03-01',open:25,high:26,low:23,close:24,volume:9}
+  ];
+  assert.deepEqual(plain(R.chartInterval(bars,'W')),[{time:'2024-03-01',open:18,high:29,low:14,close:24,volume:32}]);
+  assert.equal(R.chartInterval(bars,'M')[0].volume,23);
+  assert.equal(bars[0].volume,11);
+  const series=[{time:'2022-01-01',value:1},{time:'2024-03-27',value:7},{time:'2024-03-31',value:8}];
+  assert.equal(R.chartInterval(series,'M')[1].value,8);
+  assert.equal(R.chartInterval(series,'M',true)[1].value,15);
+  assert.equal(R.chartWindow(series,1).from,'2024-02-29');
+  assert.equal(R.chartWindow(series,'YTD').from,'2024-01-01');
+  assert.equal(R.chartWindow(series,60).from,'2022-01-01');
+  assert.equal(R.chartWindow([],1),null);
+}
+console.log('OK: terminal intervals, real observation dates and calendar windows');
+{
   const prices=[10,20,30,20,10].map((close,i)=>({time:i,close}));
   assert.deepEqual(plain(R.averageLine(prices,'EMA',3)),[{time:2,value:20},{time:3,value:20},{time:4,value:15}]);
   assert.equal(R.averageLine(prices,'SMA',3).at(-1).value,20);

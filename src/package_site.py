@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parent.parent
 
 def main():
     page=(ROOT/'dashboard.html').read_text(encoding='utf-8')
-    if '/*__DATA__*/' in page or '/*__RESEARCH__*/' in page:
+    if any(marker in page for marker in ('/*__DATA__*/','/*__RESEARCH__*/','/*__DESK_','/*__TERMINAL_')):
         raise RuntimeError('Dashboard must be built before publication')
     keyfile=ROOT/'fred_key.txt'
     keys=[os.getenv('FRED_API_KEY','').strip()]

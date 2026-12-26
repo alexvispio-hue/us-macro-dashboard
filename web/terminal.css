@@ -23,30 +23,7 @@ body:is([data-view=terminal],[data-view=lab],[data-view=institutions]) #workspac
 .station{padding:0;border-radius:4px;margin:0;color:#d9e2f1;overflow:hidden}
 .station .bar{display:flex;align-items:center;gap:6px;padding:8px;flex-wrap:wrap;border-bottom:1px solid var(--edge)}
 .station .bar strong{font-size:14px;margin:0 7px}.station select{max-width:min(100%,245px)}
-.desk{display:grid;grid-template-columns:minmax(0,1fr) var(--watch,244px);min-height:calc(100dvh - 112px)}
-.desk.solo{grid-template-columns:100%}.desk.solo .watch{display:none}
-.watch{border-left:1px solid var(--edge);padding:10px;overflow:auto;max-height:calc(100dvh - 105px)}
-.watch input{box-sizing:border-box;width:100%;margin-bottom:8px}
-.watch button.quote{display:grid;width:100%;text-align:left;grid-template-columns:1fr auto;gap:3px 6px;background:transparent;border:0;border-bottom:1px solid #222b38;padding:8px 5px}
-.watch .quote:is(.active,:hover){background:#1b2b45}
-.quote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.quote small{color:#8190a8}
-.station h3{margin:10px 0;font-weight:600}.watch a,.station a{color:#92bbff;text-decoration:none}.watch a{display:block;padding:7px 0}
-.board{display:grid;gap:4px;background:#070a10;min-width:0}
-.tile{min-width:0;position:relative;background:#101720;border:1px solid #293142;display:flex;flex-direction:column}
-.tile.chosen{border-color:#4779cc}.tile .bar{padding:5px 8px;gap:5px}
-.tile .bar button{font-size:11px;padding:3px 6px}
-.tile .bar select{background:transparent;font-weight:600;border:0;max-width:48%}
-.tile .plot{position:relative;inset:auto;min-height:130px;flex:1;overflow:hidden}
-.tile{overflow:hidden;container-type:inline-size}
-.board{height:calc(100dvh - 115px);min-height:470px}
-.board:has(.tile:nth-child(5)){min-height:710px}
-.tile .bar select option{background:#131c29;color:#d9e2f1}
-.tile .bar select{width:auto;field-sizing:content}
-.tile .bar output{white-space:nowrap}
-.tile .splitter{position:absolute;bottom:0;left:0;right:0;height:6px;cursor:row-resize;touch-action:none;z-index:5}
-.splitter:hover{background:#427fec}
-.tile .sketch{pointer-events:none;position:absolute;inset:0;z-index:4}
-@container(max-width:480px){.tile .bar select{max-width:54%}.tile .bar output{font-size:10px}}
+.station h3{margin:10px 0;font-weight:600}
 body[data-view=lab] .rangebar{display:none}
 body:is([data-view=monitor],[data-view=signals],[data-view=positions]) :is(.toolbar,.workspace-head,#syncbtn,.rangebar){display:none!important}
 body:is([data-view=monitor],[data-view=signals],[data-view=positions]) #workspace-special{margin:5px}
@@ -82,12 +59,9 @@ body:is([data-view=monitor],[data-view=signals],[data-view=positions]) #workspac
  .sidebar .grip{position:absolute;right:0;top:0;width:5px;height:100%;cursor:col-resize;touch-action:none}
  .sidebar .grip:hover{background:#427fec}
 }
-@media(max-width:1050px){.desk{--watch:196px}body header .meta,body header .top-tag{display:none}}
+@media(max-width:1050px){body header .meta,body header .top-tag{display:none}}
 @media(max-width:760px){
  body.folded .sidebar{display:none}body header{height:auto;min-height:45px;padding:6px;flex-wrap:wrap}
  body .rangebar{overflow:auto;max-width:100%;flex-wrap:nowrap}
- .desk{grid-template-columns:100%}.desk .watch{max-height:320px;border-top:1px solid var(--edge)}
- .board{grid-template-columns:100%!important;grid-template-rows:none!important;height:auto}.tile .plot{min-height:265px}
- .tile .splitter{display:none}
  .station .bar{gap:4px}.station .bar select{max-width:65vw}.station .bar button{padding:5px}
 }

@@ -210,6 +210,7 @@
 
 </style>
 <style>/*__TERMINAL_css__*/</style>
+<style>/*__DESK_css__*/</style>
 </head>
 <body>
 
@@ -335,6 +336,7 @@ const DASH = /*__DATA__*/;
     {id:'quality',kind:'quality',family:'WORKSPACE',title:'Данные и источники',note:'Даты наблюдений, полнота рядов, резервный кэш и ссылки на первоисточники.',columns:[]});
   page=Math.max(0,PAGES.findIndex(p=>p.id===settings.page));timeframe=settings.timeframe;
   /*__TERMINAL_js__*/
+  /*__DESK_js__*/
   let specialChart=null,specialCleanup=null,noticeTimer=null,saveTimer=null,groupSyncOn=false,storageWarning=false;
   const todayRanges=new Map();
   let todayGraph=null;
@@ -392,7 +394,7 @@ const DASH = /*__DATA__*/;
   }
 
   const nav = document.getElementById('workspace-nav');
-  function navigate(index){closeModal();page=index;persist();renderColumns();window.scrollTo({top:0,behavior:'instant'});}
+  function navigate(index){document.body.classList.remove('show-sections');closeModal();page=index;persist();renderColumns();window.scrollTo({top:0,behavior:'instant'});}
   function renderNav(query=''){
     const expanded=new Map([...nav.querySelectorAll('details')].map(d=>[d.querySelector('summary').textContent,d.open]));
     const scrollTop=nav.scrollTop;
@@ -451,8 +453,6 @@ const DASH = /*__DATA__*/;
         ...entry.sectors.map(sector=>sector.panel),'stress'];
       PANELS.push(...panelIds.map(id=>panelIndex.get(id)).filter(p=>p?.series.some(s=>s.data.length)));
       const chartFor=id=>PANELS.find(p=>p.id===id);
-      const sectorColors={XLP:'#67d9ad',XLV:'#a0cade',XLE:'#f4ac66',XLU:'#e9d477',XLRE:'#d0a0ef',XLF:'#89aaff',
-        XLB:'#d8a188',XLC:'#f0a1c3',XLY:'#e7bd8e',XLI:'#a7cf7d',XLK:'#59cfef'};
       const colors=new Map(entry.sectors.map(sector=>[sector.panel,sectorColors[sector.ticker]]));
       const desk=document.createElement('div');desk.className='today-desk';
       const picker=document.createElement('nav');picker.className='today-picker';picker.setAttribute('aria-label','Графики рынка сегодня');
@@ -1324,7 +1324,7 @@ const DASH = /*__DATA__*/;
   });
 
   document.addEventListener("keydown", e => {
-    if(e.target.matches("input,textarea,select")||document.querySelector('dialog[open]'))return;
+    if(e.defaultPrevented||e.target.matches("input,textarea,select")||document.querySelector('dialog[open]'))return;
     if(e.key==='Escape'){const full=document.querySelector('.curve-wrap.fullscreen');if(full){full.classList.remove('fullscreen');full.querySelector('.curve-expand').textContent='⤢ Развернуть';return;}}
     if (!m) {
       if(e.key==='ArrowRight' || e.key==='ArrowLeft') {navigate((page+(e.key==='ArrowRight'?1:-1)+PAGES.length)%PAGES.length);e.preventDefault();}

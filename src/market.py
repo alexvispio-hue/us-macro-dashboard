@@ -10,11 +10,14 @@ TENORS = [('1M','DGS1MO'),('3M','DGS3MO'),('6M','DGS6MO'),('1Y','DGS1'),
           ('2Y','DGS2'),('3Y','DGS3'),('5Y','DGS5'),('7Y','DGS7'),
           ('10Y','DGS10'),('20Y','DGS20'),('30Y','DGS30')]
 
-def bars(name, symbol):
-    sources.fetch_yahoo(name, symbol)
+def bars(name, symbol, *, cached_only=False):
+    if not cached_only:
+        sources.fetch_yahoo(name, symbol)
     path = sources.RAW / f'yahoo_{name}.json'
     try:
         r = json.loads(path.read_text(encoding='utf-8'))['chart']['result'][0]
+        if cached_only and r['meta']['symbol'].upper() != symbol.upper():
+            raise ValueError('Инструмент в кэше изменился')
         q = r['indicators']['quote'][0]
         frame = pd.DataFrame({k:q[k] for k in ['open','high','low','close','volume']},
                              index=pd.to_datetime(r['timestamp'], unit='s', utc=True).tz_localize(None).normalize())
@@ -32,8 +35,39 @@ def bars(name, symbol):
         frame.attrs['rejected_dates'] = rejected
         return frame
     except Exception as exc:
-        sources._log('OHLCV', name, 'fail', str(exc))
+        sources._log('OHLCV', name, 'warning' if cached_only else 'fail', str(exc))
         return pd.DataFrame(columns=['open','high','low','close','volume'])
+
+
+def chart_candles(payload):
+    """Attach bars only if they match the finished dashboard's dates and closes."""
+    columns = [column for section in [payload, payload.get('markets', {}), *payload.get('workspaces', [])]
+               for column in section.get('columns', [])]
+    series = {panel['id']: panel['series'][0].get('data', []) for column in columns
+              for panel in column['panels'] if panel.get('series')}
+    candles = {}
+    for pid, name, symbol in [('today-spx','SPX','^GSPC'), ('btc','BTC','BTC-USD'),
+                              ('eth','ETH','ETH-USD'), ('dxy','DXY','DX-Y.NYB'),
+                              *(('us-'+s,s,s) for s in ['QQQ','IWM','DIA']),
+                              *(('sector-'+s,s,s) for s in ['XLB','XLC','XLE','XLF','XLI','XLK',
+                                                           'XLP','XLRE','XLU','XLV','XLY','SOXX'])]:
+        points = series.get(pid)
+        if not points:
+            continue
+        frame = bars(name, symbol, cached_only=True)
+        if frame.empty:
+            continue
+        dates = pd.to_datetime([p['time'] for p in points])
+        closes = [p['value'] for p in points]
+        # Exclude provisional bars and reject gaps or a different intraday snapshot.
+        frame = frame.loc[dates[0]:dates[-1]]
+        if (not frame.index.equals(dates) or not np.isfinite(frame.values).all()
+                or not np.allclose(frame.close, closes, rtol=0, atol=.0001)):
+            sources._log('OHLCV', name, 'warning', 'Котировки расходятся. Доступна линия закрытия.')
+            continue
+        candles[pid] = [[day.strftime('%Y-%m-%d'),round(o,4),round(h,4),round(low,4),round(c,4),int(v)]
+                        for day,o,h,low,c,v in frame.itertuples(name=None)]
+    return candles
 
 COT_URL = ('https://publicreporting.cftc.gov/resource/72hh-3qpy.json'
            '?cftc_contract_market_code=088691'

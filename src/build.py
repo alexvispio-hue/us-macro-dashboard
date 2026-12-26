@@ -229,10 +229,15 @@ def main() -> int:
             payload['calendar']['events'].extend(retained)
             payload['calendar']['events'].sort(key=lambda event: (event['date'],event['kind']))
             sources._log('CALENDAR','events','warning','Часть дат перенесена из предыдущей публикации')
+    payload['candles'] = market.chart_candles(payload)
     payload['changes'] = history.snapshot_change(previous, payload)
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False), encoding="utf-8")
 
+    return render(payload, open_browser='--open' in args)
+
+
+def render(payload, open_browser=False):
     if not TEMPLATE.exists():
         print(f"  ! нет шаблона {TEMPLATE}")
         return 1
@@ -244,6 +249,7 @@ def main() -> int:
     html = html.replace("/*__RESEARCH__*/", (ROOT / "web" / "research.js").read_text(encoding="utf-8"))
     for extension in ('css', 'js'):
         html = html.replace(f"/*__TERMINAL_{extension}__*/", (ROOT / 'web' / f'terminal.{extension}').read_text(encoding='utf-8'))
+        html = html.replace(f"/*__DESK_{extension}__*/", (ROOT / 'web' / f'chartdesk.{extension}').read_text(encoding='utf-8'))
     # Тексты ошибок содержат данные с чужих серверов. Если там окажется "</script>",
     # тег закроется раньше времени и страница развалится целиком.
     blob = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("</", "<\\/")
@@ -256,7 +262,7 @@ def main() -> int:
     print(f"  Готово: {OUT_HTML}   ({size_mb:.1f} МБ)")
     print("=" * 74)
 
-    if "--open" in args:
+    if open_browser:
         webbrowser.open(OUT_HTML.as_uri())
     return 0
 

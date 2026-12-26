@@ -14,7 +14,10 @@
     keys:initialKeys.map((key,i)=>lookup.has(savedDesk.keys?.[i])?savedDesk.keys[i]:key),
     sync:savedDesk.sync!==false,watch:savedDesk.watch!==false,
     views:savedDesk.views||{},marks:savedDesk.marks||{},rail:savedDesk.rail,
-    folded:!!savedDesk.folded,stack:savedDesk.stack!==false,split:savedDesk.split||0.62,
+    folded:!!savedDesk.folded,stack:savedDesk.stack!==false,split:savedDesk.split||0.71,
+    styles:savedDesk.styles||{},intervals:savedDesk.intervals||{},volumes:savedDesk.volumes||{},
+    period:savedDesk.period??'12',panel:savedDesk.panel||'watch',pinned:!!savedDesk.pinned,
+    group:savedDesk.group||'main',recent:savedDesk.recent||[],grid:savedDesk.grid!==false,
     drawings:savedDesk.drawings||{},indicators:savedDesk.indicators||{},logs:savedDesk.logs||{}
   };
   function saveDesk(){
@@ -35,6 +38,9 @@
     const a=el(parent,'a',title+' ↗');a.href=url;a.target='_blank';a.rel='noopener noreferrer';
   }
   const sidebar=document.querySelector('.sidebar');
+  const closeDrawer=el(sidebar,'button','×','close-drawer');
+  closeDrawer.type='button';closeDrawer.setAttribute('aria-label','Закрыть разделы');
+  closeDrawer.onclick=()=>document.body.classList.remove('show-sections');
   document.body.classList.toggle('folded',deskState.folded);
   document.getElementById('nav-toggle').onclick=()=>{
     deskState.folded=document.body.classList.toggle('folded');saveDesk();
@@ -49,7 +55,6 @@
   grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))resizeRail(e.clientX);};
   grip.onlostpointercapture=saveDesk;
   const pointValue=p=>p?.value??p?.close;
-  const choices=catalogue.map(o=>[o.key,o.title]);
   const quick=el(document.body,'dialog','','quick');
   quick.setAttribute('aria-label','Быстрый переход');
   const quickInput=el(quick,'input');
@@ -62,9 +67,10 @@
     const query=quickInput.value.toLowerCase().trim().split(/\s+/);
     const matches=s=>query.every(q=>s.toLowerCase().includes(q));
     const pages=PAGES.map((v,i)=>({title:v.title,type:'Раздел',go:()=>navigate(i)})).filter(p=>matches(p.title));
-    const series=catalogue.filter(o=>matches([o.title,o.panel.id,o.spec.name,...(o.panel.source_ids||[])].join(' ')))
+    const series=catalogue.filter(o=>matches([o.title,o.panel.id,o.spec.name,...describe(o).slice(0,2),...(o.panel.source_ids||[])].join(' ')))
       .map(o=>({title:o.title,type:'График',go:()=>quickChoose?quickChoose(o.key):viewMarket(o.panel.id,o.key)}));
-    const items=query[0]?[...pages,...series]:[...series.filter(s=>settings.favorites.some(id=>s.title.startsWith(panelIndex.get(id)?.title))),...pages,...series];
+    const recent=query[0]?[]:deskState.recent.map(key=>series[catalogue.findIndex(o=>o.key===key)]).filter(Boolean);
+    const items=query[0]?[...pages,...series]:[...new Set([...recent,...series.filter(s=>settings.favorites.some(id=>s.title.startsWith(panelIndex.get(id)?.title))),...pages,...series])];
     results.replaceChildren();selected=0;
     for(const entry of items.slice(0,75)){
       const b=btn(results,'',()=>{quick.close();entry.go();},!results.children.length);
@@ -73,9 +79,13 @@
     if(!items.length)el(results,'p','Совпадений нет');
     results.scrollTop=0;
   }
-  function openQuick(){
+  function openQuick(target=null){
     if(document.querySelector('dialog[open]')||document.getElementById('modal').classList.contains('open'))return;
     quickInput.value='';searchAll();quick.showModal();quickInput.focus();
+    if(typeof target==='function'){
+      const prior=quickChoose;quickChoose=target;
+      quick.addEventListener('close',()=>{if(quickChoose===target)quickChoose=prior;},{once:true});
+    }
   }
   quickInput.oninput=searchAll;
   quickInput.onkeydown=e=>{
@@ -91,217 +101,6 @@
   document.addEventListener('keydown',e=>{
     if((e.ctrlKey||e.metaKey)&&e.code==='KeyK'){e.preventDefault();openQuick();}
   });
-  function renderTerminal(card){
-    card.className='research-card station';
-    if(!catalogue.length){el(card,'p','Нет загруженных рядов');return;}
-    const tools=el(card,'div','','bar');
-    const desk=el(card,'div','','desk');
-    const board=el(desk,'div','','board');
-    const watch=el(desk,'div','','watch');
-    let active=0,charts=[],range=currentRange,busy=false;
-    const state=deskState;
-    const getItem=i=>lookup.get(state.keys[i])||catalogue[0];
-    function dispose(){
-      for(const item of charts){item.cleanup?.();item.chart.remove();}
-      charts=[];
-    }
-    function choose(key){
-      state.keys[active]=key;draw();
-    }
-    quickChoose=choose;
-    function controls(){
-      tools.replaceChildren();
-      el(tools,'strong','Графики');
-      for(const n of [1,2,4,6])btn(tools,String(n),()=>{state.count=n;active=0;draw();},state.count===n);
-      if(state.count===2)btn(tools,state.stack?'⇆ Рядом':'⇅ Друг под другом',()=>{state.stack=!state.stack;draw();});
-      btn(tools,'Перекрестие',()=>{state.sync=!state.sync;saveDesk();controls();},state.sync);
-      btn(tools,'＋ Сравнить',()=>{
-        const keys=[...new Set(state.keys.slice(0,state.count))];
-        settings.compare=keys.slice(0,4);settings.compareMode=keys.length>2?'z':'level';settings.compareCadence='auto';
-        settings.compareRange=range;navigate(PAGES.findIndex(p=>p.kind==='compare'));
-      });
-      pick(tools,'Сохранённые раскладки',[['','Мои раскладки'],...Object.keys(state.views).map(k=>[k,k])],'',name=>{
-        if(!name)return;
-        const view=state.views[name];state.keys=view.keys.slice();state.count=view.count;state.stack=view.stack;
-        state.split=view.split||0.62;active=0;draw();
-      });
-      btn(tools,'Сохранить',()=>{
-        const name=prompt('Название раскладки')?.trim();
-        if(!name)return;
-        state.views[name]={keys:state.keys.slice(),count:state.count,stack:state.stack,split:state.split};saveDesk();controls();
-      });
-      btn(tools,'Список',()=>{state.watch=!state.watch;draw();},state.watch);
-    }
-    const search=el(watch,'input');search.type='search';search.placeholder='Поиск · SPX, ВВП, CPI…';
-    search.setAttribute('aria-label','Поиск графиков');
-    const quotes=el(watch,'div');
-    function list(){
-      quotes.replaceChildren();
-      const query=search.value.toLowerCase().trim();
-      const ids=[...settings.favorites,'today-spx','us-QQQ','us-IWM','vix','move','dxy','gold','finra-m2','stress','today-hy-oas','corepce-mom','gdp-growth'];
-      const items=query?catalogue.filter(o=>(o.title+' '+o.spec.name+' '+o.panel.id).toLowerCase().includes(query)):
-        [...new Set(ids.map(firstKey))].map(k=>lookup.get(k)).filter(Boolean);
-      el(quotes,'h3',query?'Поиск · '+items.length:'Список наблюдения');
-      for(const o of items){
-        const b=btn(quotes,'',()=>choose(o.key),getItem(active)===o);b.classList.add('quote');b.title=o.title;
-        const last=o.spec.data.at(-1),delta=pointValue(last)-pointValue(o.spec.data.at(-2));
-        el(b,'span',o.title);el(b,'b',fmtNum(pointValue(last)));
-        el(b,'small',last.time);el(b,'small',(delta>0?'+':'')+fmtNum(delta),delta<0?'red':'green');
-      }
-      el(quotes,'small','Δ к предыдущему наблюдению, в единицах ряда');
-      if(!query){
-        el(quotes,'h3','Календарь');
-        for(const e of (DASH.calendar?.events||[]).filter(e=>e.date>=DASH.generated.slice(0,10)).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,5))
-          external(quotes,e.date+' · '+e.title,e.url);
-      }
-    }
-    search.oninput=list;
-    function focus(i){
-      active=i;charts.forEach((v,j)=>v.tile.classList.toggle('chosen',i===j));list();
-    }
-    function setRange(item,r){
-      const data=item.o.spec.data;
-      if(r.from>data.at(-1).time||r.to<data[0].time){item.output.textContent='Нет данных за период';return;}
-      item.chart.timeScale().setVisibleRange(r);
-    }
-    function syncCursor(item,e){
-      if(busy)return;
-      busy=true;
-      try{
-        const time=e.time?isoFrom(e.time):null;
-        for(const target of charts){
-          if(target!==item&&!state.sync)continue;
-          const data=target.o.spec.data;
-          const p=time?data.findLast(d=>d.time<=time):data.at(-1);
-          target.show(p);
-          if(target!==item){
-            if(time&&p&&time<=data.at(-1).time)target.chart.setCrosshairPosition(pointValue(p),p.time,target.api);
-            else target.chart.clearCrosshairPosition();
-          }
-        }
-      }finally{busy=false;}
-    }
-    function resizeRows(){
-      board.style.gridTemplateRows=state.count===2&&state.stack?
-        'minmax(210px,'+state.split+'fr) minmax(210px,'+(1-state.split)+'fr)':
-        'repeat('+Math.ceil(state.count/(state.count===1?1:2))+',minmax(225px,1fr))';
-    }
-    function draw(){
-      dispose();controls();saveDesk();board.replaceChildren();desk.classList.toggle('solo',!state.watch);
-      const cols=state.count===1||state.count===2&&state.stack?1:2;
-      board.style.gridTemplateColumns='repeat('+cols+',minmax(0,1fr))';
-      resizeRows();
-      for(let i=0;i<state.count;i++){
-        const o=getItem(i),tile=el(board,'div','','tile'),bar=el(tile,'div','','bar');
-        tile.onpointerdown=()=>{if(i!==active)focus(i);};
-        pick(bar,'График '+(i+1),choices,o.key,key=>{active=i;choose(key);});
-        const output=el(bar,'output');
-        const show=p=>{output.textContent=p?fmtNum(pointValue(p))+(o.spec.suffix||'')+' · '+p.time:'—';};
-        show(o.spec.data.at(-1));
-        btn(bar,'★',()=>{
-          const id=o.panel.id;
-          settings.favorites=settings.favorites.includes(id)?settings.favorites.filter(k=>k!==id):[...settings.favorites,id];
-          persist();draw();
-        },settings.favorites.includes(o.panel.id));
-        btn(bar,'i',()=>openSource(o.panel));
-        const plot=el(tile,'div','','plot');
-        const chart=LC.createChart(plot,baseOptions(true,{series:[]},true));
-        const api=addSeries(chart,{...o.spec,scale:'right',type:o.spec.data[0].close!=null?'candles':'line'},o.panel,true,o.spec.data);
-        const item={chart,api,tile,o,output,show};charts.push(item);
-        const averages=['SMA 20','SMA 50','SMA 200','EMA 20','EMA 50','EMA 200'].filter(name=>Number(name.split(' ')[1])<=o.spec.data.length);
-        let overlay=null;
-        function setOverlay(name){
-          if(overlay){chart.removeSeries(overlay);overlay=null;}
-          if(!averages.includes(name))return;
-          const [method,period]=name.split(' ');
-          overlay=chart.addSeries(LC.LineSeries,{priceScaleId:'right',priceLineVisible:false,
-            lineWidth:1,color:'#f7bc53',title:name});
-          overlay.setData(R.averageLine(o.spec.data,method,Number(period)));
-        }
-        const average=state.indicators[o.key];
-        if(averages.length){
-          pick(bar,'Средняя на графике '+(i+1),[['','Без средней'],...averages.map(name=>[name,name])],
-            averages.includes(average)?average:'',name=>{state.indicators[o.key]=name;setOverlay(name);saveDesk();});
-          setOverlay(average);
-        }
-        if(o.spec.data.every(p=>(p.low??pointValue(p))>0)){
-          const logarithm=()=>chart.priceScale('right').applyOptions({mode:state.logs[o.key]?LC.PriceScaleMode.Logarithmic:LC.PriceScaleMode.Normal});
-          const toggle=btn(bar,'Лог',()=>{
-            state.logs[o.key]=!state.logs[o.key];toggle.classList.toggle('active',state.logs[o.key]);
-            logarithm();saveDesk();repaint();
-          },state.logs[o.key]);
-          toggle.title='Логарифмическая шкала';logarithm();
-        }
-        if(i===0&&state.count===2&&state.stack){
-          const splitter=el(tile,'div','','splitter');
-          splitter.onpointerdown=e=>splitter.setPointerCapture(e.pointerId);
-          splitter.onpointermove=e=>{
-            if(!splitter.hasPointerCapture(e.pointerId))return;
-            const rect=board.getBoundingClientRect();
-            state.split=Math.max(.22,Math.min(.78,(e.clientY-rect.top)/rect.height));resizeRows();
-          };
-          splitter.onlostpointercapture=saveDesk;
-        }
-        const drawings=state.drawings[o.key]??=[];
-        const canvas=el(plot,'canvas','','sketch');
-        const drawShapes=()=>{
-          const scale=chart.timeScale();
-          canvas.width=scale.width();canvas.height=chart.priceScale('right').height?.()||plot.clientHeight;
-          const ctx=canvas.getContext('2d');ctx.strokeStyle='#ffcb6b';ctx.fillStyle='#ffcb6b18';ctx.lineWidth=1.5;
-          for(const shape of drawings){
-            const x=scale.timeToCoordinate(shape.start),right=scale.timeToCoordinate(shape.end);
-            const y=api.priceToCoordinate(shape.from),bottom=api.priceToCoordinate(shape.to);
-            if([x,right,y,bottom].some(v=>v==null))continue;
-            if(shape.type==='box'){ctx.fillRect(x,y,right-x,bottom-y);ctx.strokeRect(x,y,right-x,bottom-y);}
-            else{ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(right,bottom);ctx.stroke();}
-          }
-        };
-        let frame;
-        const repaint=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(drawShapes);};
-        const observer=new ResizeObserver(repaint);observer.observe(plot);
-        chart.timeScale().subscribeVisibleLogicalRangeChange(repaint);
-        plot.addEventListener('pointermove',e=>{if(e.buttons)repaint();});
-        plot.addEventListener('pointerup',repaint);
-        item.cleanup=()=>{observer.disconnect();cancelAnimationFrame(frame);};
-        let start=null;
-        const tool=pick(bar,'Рисование '+(i+1),[['','Курсор'],['line','Линия'],['box','Область']],'',type=>{
-          start=null;if(type)notice('Выберите две точки на графике');
-        });
-        chart.subscribeClick(e=>{
-          if(!tool.value||!e.time||!e.point)return;
-          const price=api.coordinateToPrice(e.point.y);
-          if(!Number.isFinite(price))return;
-          if(!start){start={start:isoFrom(e.time),from:price};notice('Выберите вторую точку');return;}
-          drawings.push({...start,end:isoFrom(e.time),to:price,type:tool.value});
-          tool.value='';start=null;saveDesk();repaint();
-        });
-        btn(bar,'⌫',()=>{drawings.pop();start=null;saveDesk();repaint();}).title='Удалить последний рисунок';
-        function mark(m){api.createPriceLine({price:m.price,color:'#e6b958',lineWidth:1,lineStyle:2,title:m.title});}
-        for(const m of state.marks[o.key]||[])mark(m);
-        btn(bar,'＋ Уровень',()=>{
-          const raw=prompt('Значение горизонтальной линии',String(pointValue(o.spec.data.at(-1))));
-          if(!raw?.trim())return;
-          const price=Number(raw.replace(',','.'));
-          if(!Number.isFinite(price)){notice('Введите число');return;}
-          const m={price,title:prompt('Заметка к уровню')||''};
-          (state.marks[o.key]??=[]).push(m);mark(m);saveDesk();draw();
-        });
-        if(state.marks[o.key]?.length)btn(bar,'↶',()=>{state.marks[o.key].pop();draw();}).title='Убрать последний уровень';
-        chart.subscribeCrosshairMove(e=>syncCursor(item,e));
-        setRange(item,range);
-      }
-      focus(active);
-    }
-    terminalRange=r=>{range=r;charts.forEach(item=>{item.show(item.o.spec.data.at(-1));setRange(item,r);});};
-    function keydown(e){
-      if(!['ArrowUp','ArrowDown'].includes(e.key)||e.target.closest('input,select,dialog')||document.querySelector('dialog[open]'))return;
-      e.preventDefault();
-      const index=catalogue.indexOf(getItem(active));
-      choose(catalogue[(index+(e.key==='ArrowUp'?-1:1)+catalogue.length)%catalogue.length].key);
-    }
-    draw();document.addEventListener('keydown',keydown);
-    return ()=>{quickChoose=null;terminalRange=null;document.removeEventListener('keydown',keydown);dispose();};
-  }
 
   const rowsFor=id=>panelIndex.get(id)?.series[0]?.data||[];
   const percentText=n=>Number.isFinite(n)?(n>0?'+':'')+n.toFixed(2)+'%':'—';

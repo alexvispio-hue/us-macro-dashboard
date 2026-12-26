@@ -207,6 +207,38 @@
     }
     return result;
   }
-  root.MacroResearch={KEY,load,save,validRange,comparison,csv,move,volumeProfile,eventReaction,averageLine,
+  // Use the last observed date per bucket, even in an unfinished week/month.
+  function chartInterval(points,interval,volume=false){
+    if(interval!=='W'&&interval!=='M')return points;
+    const groups=new Map();
+    for(const pt of points){
+      const period=interval==='W'?periodEnd(pt.time,'week'):pt.time.slice(0,7);
+      const bar=groups.get(period);
+      if(!bar)groups.set(period,{...pt});
+      else if(pt.open!=null){
+        bar.high=Math.max(bar.high,pt.high);
+        bar.low=Math.min(bar.low,pt.low);
+        bar.close=pt.close;
+        bar.volume=(bar.volume??0)+(pt.volume??0);
+        bar.time=pt.time;
+      }else if(volume){bar.value+=pt.value;bar.time=pt.time;}
+      else groups.set(period,{...pt});
+    }
+    return [...groups.values()];
+  }
+  function chartWindow(points,period){
+    if(!points.length)return null;
+    const end=points.at(-1).time,day=new Date(end+'T00:00:00Z');
+    let from=points[0].time;
+    if(period==='YTD')from=end.slice(0,4)+'-01-01';
+    else if(Number(period)>0){
+      const month=day.getUTCMonth()-Number(period),date=day.getUTCDate();
+      day.setUTCMonth(month+1,0);
+      day.setUTCDate(Math.min(day.getUTCDate(),date));
+      from=day.toISOString().slice(0,10);
+    }
+    return {from:from<points[0].time?points[0].time:from,to:end};
+  }
+  root.MacroResearch={KEY,load,save,validRange,comparison,csv,move,volumeProfile,eventReaction,averageLine,chartInterval,chartWindow,
     summarize,study,regimes,percentile,alignedMoves};
 })(typeof window!=='undefined'?window:globalThis);

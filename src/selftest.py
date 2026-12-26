@@ -243,6 +243,8 @@ def main() -> int:
         tpl.replace("/*__LIB__*/", lib).replace("/*__RESEARCH__*/", (root / "web" / "research.js").read_text(encoding="utf-8"))
         .replace("/*__TERMINAL_css__*/", (root / "web" / "terminal.css").read_text(encoding="utf-8"))
         .replace("/*__TERMINAL_js__*/", (root / "web" / "terminal.js").read_text(encoding="utf-8"))
+        .replace("/*__DESK_css__*/", (root / "web" / "chartdesk.css").read_text(encoding="utf-8"))
+        .replace("/*__DESK_js__*/", (root / "web" / "chartdesk.js").read_text(encoding="utf-8"))
         .replace("/*__DATA__*/", json.dumps(payload, ensure_ascii=False)),
         encoding="utf-8")
     print(f"\n  тестовая страница: {out}  ({out.stat().st_size/1e6:.1f} МБ)")
