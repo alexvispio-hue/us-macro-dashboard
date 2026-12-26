@@ -10,6 +10,17 @@ import sources
 import update_publish as U
 
 class UpdatePublishTests(unittest.TestCase):
+    def test_publisher_stops_if_actions_key_found_in_report(self):
+        import tempfile
+        import package_site
+        with tempfile.TemporaryDirectory() as folder, patch.object(package_site, 'ROOT', sources.Path(folder)), \
+                patch.dict(package_site.os.environ, FRED_API_KEY='test-placeholder'):
+            (package_site.ROOT/'dashboard.html').write_text('safe',encoding='utf-8')
+            (package_site.ROOT/'DATA_AUDIT.md').write_text('test-placeholder',encoding='utf-8')
+            with self.assertRaises(RuntimeError):
+                package_site.main()
+            self.assertFalse((package_site.ROOT/'index.html').exists())
+
     def test_auto_sync_only_allows_fast_forward_with_generated_files(self):
         for path in ['index.html','src/build.py']:
             calls = []

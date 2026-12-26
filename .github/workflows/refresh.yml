@@ -1,5 +1,7 @@
 name: Refresh dashboard
 on:
+  schedule:
+    - cron: '17 15,22 * * 1-5'
   workflow_dispatch:
     inputs:
       publish:
@@ -33,7 +35,7 @@ jobs:
         env:
           FRED_API_KEY: ${{ secrets.FRED_API_KEY }}
         run: python src/update_publish.py --prepare-only --no-open
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: validated-dashboard
           retention-days: 2
@@ -53,7 +55,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           ref: main
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: validated-dashboard
       - name: Save validated snapshot
