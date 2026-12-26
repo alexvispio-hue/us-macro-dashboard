@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import webbrowser
 import datetime as dt
@@ -77,7 +78,7 @@ def main() -> int:
         print("Нельзя одновременно использовать --offline и --refresh")
         return 2
     if "--refresh" in args:
-        sources.USE_BACKUP = True
+        sources.USE_BACKUP = os.getenv('GITHUB_ACTIONS') != 'true'
         sources.CACHE_HOURS = 0  # перезапросить наблюдения; резервный кэш не удаляем
     if "--offline" in args:
         sources.CACHE_HOURS = 10 ** 6      # кэш всегда считаем свежим

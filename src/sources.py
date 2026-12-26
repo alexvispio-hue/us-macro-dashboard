@@ -178,7 +178,7 @@ def fetch_fred(series_id: str) -> pd.Series:
         except Exception:                                     # noqa: BLE001
             pass          # битый кэш не должен ронять сборку — идём в сеть
     try:
-        text = _get(_fred_url(series_id))
+        text = _get(_fred_url(series_id), timeout=18)
         try:
             s = _parse_fred(series_id, text)
         except Exception:                                     # noqa: BLE001
@@ -283,7 +283,12 @@ def download_market(filename, url, parser, timeout=12):
         backup = BACKUP_FILES[filename]
         return backup, parser(backup), 'GitHub Actions'
     try:
-        text = _get(url, timeout=timeout, retries=1)
+        try:
+            text = _get(url, timeout=timeout, retries=1)
+        except (OSError, RuntimeError):
+            if not url.startswith('https://query1.finance.yahoo.com/') or USE_BACKUP:
+                raise
+            text = _get(url.replace('query1.', 'query2.', 1), timeout=timeout, retries=1)
         return text, parser(text), 'прямое подключение'
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, IndexError) as exc:
         if USE_BACKUP:
