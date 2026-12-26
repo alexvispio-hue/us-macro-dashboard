@@ -2,6 +2,8 @@
 from __future__ import annotations
 from pathlib import Path
 import datetime as dt
+import json
+from copy import deepcopy
 import pandas as pd
 import sources
 import config as C
@@ -64,6 +66,38 @@ def annotate(payload, raw):
                 cached=dt.datetime.fromtimestamp(cache.stat().st_mtime,dt.timezone.utc).isoformat() if cache.is_file() else None))
         panel['sources']=items
     return payload
+
+def published_snapshot(path):
+    """Read the previous checked-in build without executing its scripts."""
+    if not path.exists():
+        return None
+    _, marker, tail = path.read_text(encoding='utf-8').partition('const DASH = ')
+    if not marker:
+        raise ValueError('Не найден снимок предыдущей публикации')
+    return json.JSONDecoder().raw_decode(tail)[0]
+
+
+def preserve_optional(previous, current):
+    """Hosted builds start without a local cache. Retain dated optional series."""
+    old = panels(previous)
+    for pid, panel in panels(current).items():
+        if not panel.get('allowUnavailable') or pid not in old:
+            continue
+        prior = old[pid]
+        old_date = prior['series'][0].get('asof')
+        new_date = panel['series'][0].get('asof') or ''
+        if not old_date or new_date >= old_date:
+            continue
+        panel['series'] = deepcopy(prior['series'])
+        panel['sources'] = deepcopy(prior.get('sources', []))
+        for series in panel['series']:
+            series['stale'] = True
+        if pid == 'nasdaq-breadth':
+            before, after = (next(w for w in snapshot['workspaces'] if w.get('kind') == 'marketToday')
+                             for snapshot in (previous, current))
+            after['breadth'] = deepcopy(before['breadth'])
+        sources._log('SNAPSHOT',pid,'warning',f'Предыдущие данные за {old_date}')
+
 
 def snapshot_change(previous,current):
     oldpanels=panels(previous) if previous else {}

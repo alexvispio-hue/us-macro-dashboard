@@ -61,7 +61,10 @@ def preflight(fetch=False):
     if fetch:
         git('fetch','origin','main',capture=False)
         if git('merge-base','--is-ancestor','origin/main','HEAD',allowed=(0,1)).returncode:
-            raise UpdateError('На GitHub есть изменения, которых нет локально. Попросите Codex синхронизировать проект. Ничего не перезаписано.')
+            changed=set(git('diff','--name-only','HEAD','origin/main').stdout.splitlines())
+            if changed-allowed or git('merge-base','--is-ancestor','HEAD','origin/main',allowed=(0,1)).returncode:
+                raise UpdateError('На GitHub изменились исходники. Сначала синхронизируйте проект.')
+            git('merge','--ff-only','origin/main',capture=False)
 
 def install_dependencies():
     for name,minimum in [('pandas',(2,2)),('requests',(2,31)),('openpyxl',(3,1,5))]:

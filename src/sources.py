@@ -178,7 +178,14 @@ def fetch_fred(series_id: str) -> pd.Series:
         except Exception:                                     # noqa: BLE001
             pass          # битый кэш не должен ронять сборку — идём в сеть
     try:
-        text = _get(_fred_url(series_id), timeout=18)
+        try:
+            text = _get(_fred_url(series_id), timeout=18, retries=2)
+        except (requests.RequestException, HostBlocked):
+            if fred_key() or OFFLINE:
+                raise
+            start = "1997-01-01" if series_id == "M2SL" else C.START_DATE
+            text = _get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start}",
+                        timeout=55, retries=1)
         try:
             s = _parse_fred(series_id, text)
         except Exception:                                     # noqa: BLE001

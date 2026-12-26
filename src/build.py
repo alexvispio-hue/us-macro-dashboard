@@ -200,12 +200,24 @@ def main() -> int:
     }
 
     previous = None
-    if OUT_JSON.exists():
+    if os.getenv('GITHUB_ACTIONS') == 'true':
+        previous = history.published_snapshot(ROOT / 'index.html')
+    elif OUT_JSON.exists():
         try:
             previous = json.loads(OUT_JSON.read_text(encoding="utf-8"))
         except (ValueError, OSError):
             pass
     history.annotate(payload, raw)
+    if previous:
+        history.preserve_optional(previous, payload)
+        known_kinds = {e['kind'] for e in payload['calendar']['events']}
+        cutoff = (dt.date.today() - dt.timedelta(days=400)).isoformat()
+        retained = [e for e in previous.get('calendar', {}).get('events', [])
+                    if e['kind'] not in known_kinds and e['date'] >= cutoff]
+        if retained:
+            payload['calendar']['events'].extend(retained)
+            payload['calendar']['events'].sort(key=lambda event: (event['date'],event['kind']))
+            sources._log('CALENDAR','events','warning','Часть дат перенесена из предыдущей публикации')
     payload['changes'] = history.snapshot_change(previous, payload)
     OUT_JSON.parent.mkdir(parents=True, exist_ok=True)
     OUT_JSON.write_text(json.dumps(payload, ensure_ascii=False, allow_nan=False), encoding="utf-8")

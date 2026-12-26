@@ -438,7 +438,8 @@ def build_panels(raw: dict) -> list[dict]:
     ffr = daily(g("DFF"))
     # ровно год назад по календарю: в pd.date_range(freq="B") 262 дня в году,
     # поэтому shift(252) давал бы ~11.6 месяца при подписи "12m"
-    roc = (ffr - ffr.reindex(ffr.index - pd.DateOffset(years=1), method="ffill").values).dropna()
+    roc = ffr if ffr.empty else (ffr - ffr.reindex(
+        ffr.index - pd.DateOffset(years=1), method="ffill").values).dropna()
     ffr_bill = (align(g("DFF"), g("DTB3"))[0] - align(g("DFF"), g("DTB3"))[1]).dropna()
 
     us30, jp30 = align(g("DGS30"), g("JP30Y"))

@@ -10,6 +10,41 @@ import sources
 import update_publish as U
 
 class UpdatePublishTests(unittest.TestCase):
+    def test_auto_sync_only_allows_fast_forward_with_generated_files(self):
+        for path in ['index.html','src/build.py']:
+            calls = []
+            def fake(*args, **kwargs):
+                calls.append(args)
+                out = {('branch','--show-current'):'main',
+                       ('diff','--name-only','HEAD','origin/main'):path}
+                return SimpleNamespace(stdout=out.get(args,''), returncode=int(
+                    args == ('merge-base','--is-ancestor','origin/main','HEAD')))
+            with patch.object(U,'git',side_effect=fake):
+                if path == 'index.html':
+                    U.preflight(fetch=True)
+                    self.assertIn(('merge','--ff-only','origin/main'),calls)
+                else:
+                    with self.assertRaises(U.UpdateError):
+                        U.preflight(fetch=True)
+                    self.assertNotIn(('merge','--ff-only','origin/main'),calls)
+
+    def test_optional_fallback_keeps_date_and_marks_stale(self):
+        import history
+        def snapshot(date):
+            panel = dict(id='sample',allowUnavailable=True,series=[dict(asof=date)])
+            return dict(columns=[dict(panels=[panel])],markets=dict(columns=[]))
+        old, new = snapshot('2025-01-01'), snapshot(None)
+        with patch.object(sources,'_log'):
+            history.preserve_optional(old,new)
+        self.assertEqual(history.panels(new)['sample']['series'],[dict(asof='2025-01-01',stale=True)])
+        self.assertNotIn('stale',history.panels(old)['sample']['series'][0])
+
+    def test_fred_retries_with_start_date_on_timeout(self):
+        with patch.object(sources,'_get',side_effect=[sources.requests.Timeout(),'date,DFF\n2001-02-01,3.8']), \
+                patch.object(sources,'fred_key',return_value=''), patch.object(sources,'_fresh',return_value=False), \
+                patch.object(sources,'_log'), patch.object(sources.Path,'write_text'):
+            self.assertEqual(sources.fetch_fred('DFF').tolist(),[3.8])
+
     def test_market_timeout_collects_only_one_validated_backup(self):
         files={'a.json':'123','b.json':'456','broken.json':'invalid'}
         with patch.object(sources,'USE_BACKUP',True), patch.object(sources,'BACKUP_FILES',None), \
