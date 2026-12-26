@@ -31,6 +31,7 @@ import nvidia               # noqa: E402
 import catalogue            # noqa: E402
 import history              # noqa: E402
 import briefings
+import positioning
 
 ROOT = HERE.parent
 TEMPLATE = ROOT / "web" / "index.html"
@@ -212,6 +213,7 @@ def main() -> int:
         except (ValueError, OSError):
             pass
     payload['briefings'] = briefings.build((previous or {}).get('briefings', []))
+    payload['positioning'] = positioning.build((previous or {}).get('positioning', []))
     history.annotate(payload, raw)
     if previous:
         history.preserve_optional(previous, payload)

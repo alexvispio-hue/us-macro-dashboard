@@ -10,6 +10,7 @@ import catalogue
 import config
 import market
 import sources
+import positioning
 
 
 def collect():
@@ -42,6 +43,13 @@ def collect():
         print('CFTC', len(frame), frame.index[-1].date())
     except (OSError, ValueError, KeyError, RuntimeError) as exc:
         print('CFTC', exc)
+    for report in positioning.REPORTS:
+        try:
+            data = sources._get(positioning.url(report), timeout=22, retries=2)
+            positioning.parse(data, report)
+            (output / ('positions_'+report+'.json')).write_text(data, encoding='utf-8')
+        except (OSError, ValueError, KeyError, RuntimeError, TypeError) as exc:
+            print(report, exc)
 
 
 if __name__ == '__main__':
