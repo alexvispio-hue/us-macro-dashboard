@@ -68,3 +68,27 @@ assert.equal(after.prior,'2026-11-17');
 assert.ok(Math.abs(after.day-10)<1e-9);
 assert.equal(R.eventReaction(closes,{date:'2026-11-19',afterClose:false}),null);
 console.log('OK: anchored profile volume, POC and value area, after-close event reaction');
+{
+  const rows=list=>list.map((value,i)=>({time:'2020-01-0'+(i+1),value}));
+  const spx=rows([100,95,90,120,96,98]),vix=rows([22,31,34,29,30,31]);
+  const s=R.study({spx,vix},'loss',5,'2020',3,[1,3,5]);
+  assert.deepEqual(plain(s.events.map(e=>e.time)),['2020-01-02','2020-01-05']);
+  assert.deepEqual(plain(s.summary.map(x=>x.n)),[2,1,0]);
+  assert.ok(Math.abs(s.summary[1].worst+20)<1e-8);
+  assert.ok(Math.abs(s.summary[1].mean-100/95)<1e-8);
+  assert.equal(s.summary[1].positive,100);
+  assert.equal(R.study({spx,vix},'vix',30,'2020',1,[1]).events.length,2);
+  assert.equal(R.study({spx,vix},'gain',25,'2020',1,[1]).events.length,1);
+  assert.equal(R.percentile([1,1]),50);
+  assert.equal(R.percentile([1,2],-1),25);
+  assert.equal(R.summarize([null,1,2,3,4]).median,2.5);
+  assert.deepEqual(plain(R.alignedMoves(spx,spx.slice(0,5),[1])),[null]);
+  assert.deepEqual(plain(R.alignedMoves(spx,[spx[0],spx[5]],[1])),[null]);
+  const months=Array.from({length:18},(_,i)=>({time:new Date(Date.UTC(2020,i,1)).toISOString().slice(0,10),value:100+i}));
+  const result=R.regimes({output:months,prices:months,spx:months},3);
+  assert.equal(result.length,3);
+  assert.equal(result[0].phase,3);
+  assert.equal(result[2].gain,null);
+  assert.equal(R.regimes({output:months,prices:months.filter((_,i)=>i!==12),spx:months},3).length,2);
+}
+console.log('OK: forward windows, drawdowns, crossings, gaps, ranks and cycle dates');

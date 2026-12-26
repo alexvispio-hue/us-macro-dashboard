@@ -1,4 +1,4 @@
-  const terminalPages=['terminal','institutions','lab'];
+  const terminalPages=['terminal','institutions','lab','signals','monitor'];
   let terminalRange=null;
   const deskKey='macroview.desk.v2';
   let savedDesk={};
@@ -330,6 +330,176 @@
       if(!grid.children.length)el(grid,'p','Для этой темы выберите другую организацию.');
     }
     refresh();
+  }
+
+  function switchTools(card,options){
+    card.className='research-card station';
+    const tabs=el(card,'div','','bar'),body=el(card,'div');
+    const buttons=options.map(([title],i)=>btn(tabs,title,()=>show(i)));
+    function show(i){
+      specialChart?.remove();specialChart=null;
+      buttons.forEach((b,j)=>b.classList.toggle('active',i===j));
+      body.replaceChildren();options[i][1](body);
+    }
+    show(0);
+  }
+  function renderSignals(card){
+    switchTools(card,[['Что было после',renderStudy],['Фазы цикла США',renderPhases]]);
+  }
+  function renderStudy(card){
+    const sample=DASH.study;
+    if(!sample?.spx.length){el(card,'p','Не хватает данных S&P 500','note');return;}
+    const tools=el(card,'div','','bar');
+    const mode=pick(tools,'Событие',[['loss','S&P 500 · падение за день ≥ %'],['gain','S&P 500 · рост за день ≥ %'],['vix','VIX пересёк снизу, пунктов']],'loss',()=>{
+      limit.value=mode.value==='vix'?30:3;update();
+    });
+    const limit=el(tools,'input');limit.type='number';limit.min=0.1;limit.max=200;limit.step=0.1;
+    limit.value=3;limit.setAttribute('aria-label','Порог события');limit.oninput=update;
+    const years=pick(tools,'Начало истории',[['1998','Вся история'],['2008','С 2008'],['2018','С 2018'],['2020','С 2020']],'1998',update);
+    const gap=pick(tools,'Интервал между событиями',[[1,'Все случаи'],[5,'Интервал ≥ 5 сессий'],[21,'Интервал ≥ 21 сессии'],[63,'Интервал ≥ 63 сессий'],[252,'Интервал ≥ 252 сессий']],'21',update);
+    const body=el(card,'div');
+    function update(){
+      body.replaceChildren();
+      if(!limit.value||!limit.validity.valid){el(body,'p','Введите порог от 0,1 до 200.','note');return;}
+      const horizons=[5,21,63,126,252];
+      const result=R.study(sample,mode.value,Number(limit.value),years.value+'-01-01',Number(gap.value),horizons);
+      const info=el(body,'div','','readout');
+      el(info,'b','S&P 500 · '+Math.max(Number(years.value),Number(sample.spx[0].time.slice(0,4)))+' — '+sample.spx.at(-1).time);
+      el(info,'span','Событий · '+result.events.length);
+      if(!result.events.length){el(body,'p','Нет событий для выбранного условия.','note');return;}
+      const add=dataTable(body,['Сессий','Завершено','Средняя','Медиана','Доля роста','Худшая','Лучшая','Макс. просадка']);
+      result.summary.forEach(r=>{
+        const cells=add([r.h,r.n,percentText(r.mean),percentText(r.median),r.n?r.positive.toFixed(1)+'%':'—',percentText(r.min),percentText(r.max),percentText(r.worst)]);
+        if(r.n)cells[2].className=r.mean>=0?'green':'red';
+      });
+      el(body,'p','Доходность от закрытия в день события без дивидендов. Просадка считается от локального максимума до последующего минимума внутри окна. Для каждого срока учтены только полные окна. При коротком интервале окна могут пересекаться.','note');
+      const history=el(body,'div','','history');
+      const rows=dataTable(history,['Дата','S&P за день','VIX',...horizons.map(h=>'+'+h+' дн.')]);
+      for(const row of result.events.reverse())rows([row.time,percentText(row.move),row.level?.toFixed(2),...row.results.map(r=>percentText(r?.gain))]);
+    }
+    update();
+  }
+  function renderPhases(card){
+    const controls=el(card,'div','','bar');el(controls,'strong','Темпы роста промышленности и цен');
+    const lag=pick(controls,'Шаг изменения',[[1,'За месяц'],[3,'За 3 месяца'],[6,'За 6 месяцев'],[12,'За год']],'3',update);
+    const names=['Рост ↑  /  CPI ↑','Рост ↑  /  CPI ↓','Рост ↓  /  CPI ↑','Рост ↓  /  CPI ↓'];
+    const colors=['#68aeff','#28bb9b','#f2a765','#c294fc'];
+    const body=el(card,'div');
+    function update(){
+      body.replaceChildren();
+      const list=DASH.study?R.regimes(DASH.study,Number(lag.value)):[];
+      const now=list.at(-1);
+      if(!now){el(body,'p','Нет общей истории.','note');return;}
+      const info=el(body,'div','','readout');
+      el(info,'b',now.time+' · '+names[now.phase]).style.color=colors[now.phase];
+      el(info,'span','Промпроизводство г/г · '+percentText(now.g));
+      el(info,'span','CPI г/г · '+percentText(now.c));
+      const buckets=el(body,'div','','buckets');
+      names.forEach((name,i)=>{
+        const stats=R.summarize(list.filter(row=>row.phase===i).map(row=>row.gain));
+        const cell=el(buckets,'article');cell.style.setProperty('--tint',colors[i]);
+        el(cell,'small',name+' · '+stats.n+' мес.');
+        el(cell,'h3','S&P 500 · '+percentText(stats.mean));
+        el(cell,'small','Медиана · '+percentText(stats.median));
+      });
+      const bands=el(body,'div','','bands');
+      for(const row of list){
+        const cell=el(bands,'i');cell.style.background=colors[row.phase];
+        cell.title=row.time+' · '+names[row.phase]+' · S&P 500 '+percentText(row.gain);
+      }
+      el(body,'p',list[0].time+' — '+now.time+' · Стрелки показывают ускорение годового темпа ↑ или его замедление и отсутствие изменений ↓. Использованы текущие версии INDPRO и CPIAUCSL. Показаны средняя и медианная доходности индекса в том же месяце. Показатели публикуются позже и пересматриваются, поэтому это описание истории, а не торговый сигнал.','note');
+      const add=dataTable(el(body,'div','','history'),['Месяц','Фаза','Пром-во г/г','Изм., п.п.','CPI г/г','Изм., п.п.','S&P 500']);
+      for(const row of list.reverse())add([row.time,names[row.phase],percentText(row.g),row.dg.toFixed(2),percentText(row.c),row.dc.toFixed(2),percentText(row.gain)])[1].style.color=colors[row.phase];
+    }
+    update();
+  }
+
+  function viewMarket(id){
+    const key=firstKey(id);
+    if(!key){notice('Нет истории для графика');return;}
+    deskState.keys[0]=key;saveDesk();navigate(PAGES.findIndex(p=>p.kind==='terminal'));
+  }
+  function renderMonitor(card){
+    switchTools(card,[['Карта рисков',renderRisk],['Тепловая карта',renderHeat]]);
+  }
+  function renderRisk(card){
+    const controls=el(card,'div','','bar');
+    const period=pick(controls,'Окно ранга',[[1,'1 год'],[3,'3 года'],[5,'5 лет']],'3',update);
+    el(controls,'span','Чем выше ранг, тем сильнее напряжение относительно истории ряда.');
+    const body=el(card,'div');
+    function update(){
+      body.replaceChildren();
+      const groups=[
+        ['Волатильность',['vix','move','vix-term']],
+        ['Кредит',['today-hy-oas','today-ig-oas','-pair-HYG-LQD']],
+        ['Финансовые условия',['nfci','today-stlfsi','sofr-iorb']],
+        ['Ширина рынка',['-sectors-20','-sectors-200','-spx-dd']],
+        ['Долговая нагрузка',['finra-m2','margin-gdp','tdsp']]
+      ];
+      const color=n=>n==null?'#7689a4':n>=90?'#ff7184':n>=70?'#f2b15d':'#55c8be';
+      const buckets=el(body,'div','','buckets');
+      const add=dataTable(body,['Группа','Открыть в терминале','Значение','Дата','Риск растёт при','Ранг','Наблюдений']);
+      for(const [name,ids] of groups){
+        const scores=[];
+        for(const tag of ids){
+          const sign=tag.startsWith('-')?-1:1;
+          const id=tag.replace(/^-/,'');
+          const series=rowsFor(id),end=series.at(-1),panel=panelIndex.get(id);
+          const from=end?String(Number(end.time.slice(0,4))-Number(period.value))+end.time.slice(4):'';
+          const sample=series.filter(p=>p.time>from).map(pointValue);
+          const rank=sample.length>=4?R.percentile(sample,sign):null;
+          const stale=panel?.series[0]?.stale;
+          const cells=add([name,'',end?fmtNum(pointValue(end))+(panel.series[0].suffix||''):null,
+            end?end.time+(stale?' · проверить':''):null,sign===1?'росте':'снижении',rank==null?'—':rank.toFixed(1),sample.length]);
+          btn(cells[1],panel?.title||id,()=>viewMarket(id)).disabled=!end;
+          cells[5].style.color=color(rank);
+          if(rank!=null&&!stale)scores.push(rank);
+        }
+        const score=scores.length>=2?R.summarize(scores).mean:null;
+        const box=el(buckets,'article');box.style.setProperty('--tint',color(score));
+        el(box,'small',name+' · '+scores.length+'/'+ids.length);
+        el(box,'h3',score==null?'Недостаточно данных':score.toFixed(1)+' / 100').style.color=color(score);
+      }
+      el(body,'p','Ранг от 0 до 100 показывает долю менее напряжённых наблюдений, включая половину равных. Окно отсчитывается от даты каждого ряда. Группа — среднее минимум двух актуальных рангов. Пороги выделения 70 и 90 условны. Ранг не оценивает вероятность падения.','note');
+    }
+    update();
+  }
+  function renderHeat(card){
+    const controls=el(card,'div','','bar');
+    const groups=[
+      ['Секторы США','XLK XLF XLE XLV XLI XLP XLY XLU XLB XLRE XLC'.split(' ').map(s=>'sector-'+s)],
+      ['Активы',['today-spx','us-QQQ','us-IWM','us-DIA','sector-SOXX','world-VT','world-EEM','tlt','gold','energy-WTI','metals-COPPER','btc','eth','dxy']],
+      ['Коэффициенты',[...panelIndex.keys()].filter(id=>id.startsWith('pair-'))]
+    ];
+    const steps=[1,5,21,63,126,252];
+    const group=pick(controls,'Группа инструментов',groups.map(([name],i)=>[i,name]),'0',update);
+    const sort=pick(controls,'Сортировка по периоду',steps.map(n=>[n,'По изменению за '+n+' дн.']),'1',update);
+    const relative=pick(controls,'База доходности',[['price','Изменение, %'],['vs','Минус S&P 500, п.п.']],'price',update);
+    const body=el(card,'div');
+    function update(){
+      body.replaceChildren();
+      const calendar=rowsFor('today-spx');
+      if(!calendar.length){el(body,'p','Нет календаря S&P 500.','note');return;}
+      const bench=R.alignedMoves(calendar,calendar,steps);
+      const vs=relative.value==='vs',j=steps.indexOf(Number(sort.value));
+      const data=groups[Number(group.value)][1].map(id=>({
+        id,moves:R.alignedMoves(calendar,rowsFor(id),steps).map((v,i)=>vs&&v!=null&&bench[i]!=null?v-bench[i]:v)
+      })).sort((a,b)=>(b.moves[j]??-Infinity)-(a.moves[j]??-Infinity));
+      const max=steps.map((_,i)=>Math.max(.001,...data.map(r=>Math.abs(r.moves[i]??0))));
+      el(body,'p','На '+calendar.at(-1).time+' · сессии S&P 500, без дивидендов. Насыщенность цвета рассчитана отдельно для каждого столбца. Пропуски цен на границах периода отмечены прочерком. Нажмите название для открытия графика.','note');
+      const add=dataTable(body,['Инструмент',...steps.map((n,i)=>n+' дн.'+(i===j?' ↓':''))]);
+      for(const {id,moves} of data){
+        const cells=add(['',...moves.map(x=>vs?percentText(x).replace('%',''):percentText(x))]);
+        btn(cells[0],panelIndex.get(id)?.title||id,()=>viewMarket(id)).disabled=!rowsFor(id).length;
+        moves.forEach((v,i)=>{
+          const c=cells[i+1];c.className='heat-value';
+          if(v==null)return;
+          c.style.background='rgba('+(v>=0?'15,149,123':'197,52,80')+','+(.09+.65*Math.abs(v)/max[i])+')';
+          c.title=calendar.at(-steps[i]-1).time+' — '+calendar.at(-1).time;
+        });
+      }
+    }
+    update();
   }
 
   function renderLab(card){

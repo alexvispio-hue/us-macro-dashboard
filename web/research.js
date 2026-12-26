@@ -130,5 +130,70 @@
       ten:data[first+9]?(value(data[first+9])/base-1)*100:null,
       twenty:data[first+19]?(value(data[first+19])/base-1)*100:null};
   }
-  root.MacroResearch={KEY,load,save,validRange,comparison,csv,move,volumeProfile,eventReaction};
+  function summarize(values){
+    const a=values.filter(Number.isFinite).sort((a,b)=>a-b),n=a.length;
+    if(!n)return {n:0};
+    return {n,mean:a.reduce((s,v)=>s+v,0)/n,median:(a[Math.floor(n/2)]+a[Math.floor((n-1)/2)])/2,
+      positive:100*a.filter(v=>v>0).length/n,min:a[0],max:a[n-1]};
+  }
+  function study({spx,vix},mode,threshold,from,spacing,horizons){
+    const volatility=new Map(vix.map(p=>[p.time,p.value]));
+    const events=[];
+    let last=-Infinity,previous=volatility.get(spx[0]?.time);
+    for(let i=1;i<spx.length;i++){
+      const {time,value}=spx[i],level=volatility.get(time);
+      const move=100*(value/spx[i-1].value-1);
+      const trigger=mode==='loss'?move<=-threshold+1e-9:
+        mode==='gain'?move>=threshold-1e-9:previous<threshold&&level>=threshold;
+      previous=level;
+      if(!trigger||time<from||i-last<spacing||value<=0)continue;
+      last=i;
+      const results=horizons.map(h=>{
+        if(i+h>=spx.length)return null;
+        let peak=value,drawdown=0;
+        for(let j=i+1;j<=i+h;j++){
+          peak=Math.max(peak,spx[j].value);
+          drawdown=Math.min(drawdown,100*(spx[j].value/peak-1));
+        }
+        return {gain:100*(spx[i+h].value/value-1),drawdown};
+      });
+      events.push({time,move,level,results});
+    }
+    return {events,summary:horizons.map((h,j)=>{
+      const rows=events.map(e=>e.results[j]).filter(Boolean);
+      return {h,...summarize(rows.map(r=>r.gain)),worst:summarize(rows.map(r=>r.drawdown)).min};
+    })};
+  }
+  function regimes({output,prices,spx},lag){
+    const month=t=>Number(t.slice(0,4))*12+Number(t.slice(5,7));
+    const levels=rows=>new Map(rows.map(p=>[month(p.time),p.value]));
+    const a=levels(output),b=levels(prices),closes=levels(spx);
+    const growth=(m,t)=>m.get(t-12)>0?100*(m.get(t)/m.get(t-12)-1):NaN;
+    const phases=[];
+    for(const p of output){
+      const t=month(p.time),g=growth(a,t),c=growth(b,t);
+      const dg=g-growth(a,t-lag),dc=c-growth(b,t-lag);
+      if(!Number.isFinite(dg)||!Number.isFinite(dc))continue;
+      const gain=closes.get(t-1)>0&&closes.has(t)&&t<month(spx.at(-1).time)
+        ?100*(closes.get(t)/closes.get(t-1)-1):null;
+      phases.push({time:p.time.slice(0,7),g,c,dg,dc,phase:(dg>0?0:2)+(dc>0?0:1),gain});
+    }
+    return phases;
+  }
+  function percentile(values,sign=1){
+    const now=values.at(-1);
+    if(!Number.isFinite(now)||!values.length)return null;
+    const sample=values.filter(Number.isFinite);
+    return 100*sample.reduce((s,x)=>s+(x===now?0.5:Number(sign*x<sign*now)),0)/sample.length;
+  }
+  function alignedMoves(calendar,points,steps){
+    const quotes=new Map(points.map(p=>[p.time,p.value??p.close]));
+    const last=quotes.get(calendar.at(-1)?.time);
+    return steps.map(n=>{
+      const base=quotes.get(calendar.at(-1-n)?.time);
+      return base>0&&Number.isFinite(last)?100*(last/base-1):null;
+    });
+  }
+  root.MacroResearch={KEY,load,save,validRange,comparison,csv,move,volumeProfile,eventReaction,
+    summarize,study,regimes,percentile,alignedMoves};
 })(typeof window!=='undefined'?window:globalThis);

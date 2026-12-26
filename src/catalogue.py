@@ -197,6 +197,16 @@ def build(raw, columns, markets):
     def ratio(a,b):
         return a.div(b.where(b.gt(0))).dropna()
 
+    cross = []
+    for left,right in [('COPPER','GOLD'),('GOLD','SILVER'),('SPY','TLT'),('XLY','XLP'),
+                       ('XLF','XLK'),('SOXX','QQQ'),('HYG','LQD'),('BTC','GOLD'),('WTI','GOLD')]:
+        multiplier = 1000 if left == 'COPPER' else 1
+        title = f'{left} / {right}' + (' × 1000' if multiplier != 1 else '')
+        cross.append(metric('pair-'+left+'-'+right, title, ratio(g(left),g(right))*multiplier,
+                            [left,right], title+' · цены на общие даты без переноса пропусков. '
+                            'Для сырья использованы фьючерсы. Дивиденды не учитываются.', ''))
+    section('pairs','EQUITIES','Межрыночные коэффициенты',cross)
+
     def quarter_end(a):
         a=a.copy()
         a.index=pd.DatetimeIndex(a.index).to_period('Q').to_timestamp(how='end').normalize()

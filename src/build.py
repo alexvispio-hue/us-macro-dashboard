@@ -197,6 +197,9 @@ def main() -> int:
         "markets": markets,
         "workspaces": [today, *workspaces, nvidia.build()],
         "calendar": event_calendar.build(),
+        "study": {name: derive.to_points(series, start=C.START_DATE) for name, series in [
+            ('spx', raw.get('SPX')), ('vix', derive.vix_series(raw)),
+            ('output', raw.get('INDPRO')), ('prices', raw.get('CPIAUCSL'))]},
         "diagnostics": sources.DIAG,
     }
 

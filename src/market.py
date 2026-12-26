@@ -110,6 +110,7 @@ def price_panel(pid, title, frame):
 
 def build(raw):
     spy, gold, mm = bars('SPY','SPY'), bars('GOLD','GC=F'), cot()
+    raw['GOLD'] = gold['close']
     sp = price_panel('spy','SPY · S&P 500',spy)
     gp = price_panel('gold','GOLD · COMEX futures',gold)
     def panel(pid,title,series,**kw): return D._p(pid,title,series,**kw)

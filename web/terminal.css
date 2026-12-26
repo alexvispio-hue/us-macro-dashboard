@@ -40,6 +40,16 @@ body:is([data-view=terminal],[data-view=lab],[data-view=institutions]) #workspac
 .tile .sketch{pointer-events:none;position:absolute;inset:0;z-index:4}
 @container(max-width:480px){.tile .bar select{max-width:54%}.tile .bar output{font-size:10px}}
 body[data-view=lab] .rangebar{display:none}
+body:is([data-view=monitor],[data-view=signals]) :is(.toolbar,.workspace-head,#syncbtn,.rangebar){display:none!important}
+body:is([data-view=monitor],[data-view=signals]) #workspace-special{margin:5px}
+.station .history{max-height:46vh;overflow:auto}
+.station .history th{position:sticky;top:0;background:#182132}
+.station .buckets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px;padding:12px}
+.station .buckets article{padding:12px;border-top:3px solid var(--tint)}
+.station .buckets h3{margin:6px 0;font-size:16px}
+.station .bands{display:flex;gap:1px;height:28px;padding:5px 12px}
+.station .bands i{flex:1}
+.station .bar input[type=number]{width:75px}
 .tile output{font-size:11px;margin-right:auto}
 .station .green{color:#39c5a5}.station .red{color:#ff7184}
 .station .readout{display:flex;flex-wrap:wrap;gap:15px;padding:12px;border-bottom:1px solid var(--edge);font-size:13px}
@@ -52,6 +62,8 @@ body[data-view=lab] .rangebar{display:none}
 .station a{color:#91baff;text-decoration:none}.station a:hover{text-decoration:underline}
 .station .research-table td{font-size:13px}.station .research-table th{font-size:11px}
 .station .research-table tr:hover{background:#192231}
+.station .research-table td.heat-value{text-align:right;font-size:14px;color:#f5f9ff;border:2px solid #11151e}
+.station .research-table td button{text-align:left;font-size:12px;padding:5px 8px}
 .station .research-table td.green{color:#39c5a5}.station .research-table td.red{color:#ff7184}
 .station .labplot{height:42vh;min-height:260px;position:relative}
 @media(min-width:761px){

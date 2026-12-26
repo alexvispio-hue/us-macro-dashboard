@@ -307,6 +307,8 @@ const DASH = /*__DATA__*/;
     {id:'terminal',kind:'terminal',family:'WORKSPACE',title:'Терминал',columns:[]},
     {id:'institutions',kind:'institutions',family:'WORKSPACE',title:'Аналитика инвестдомов',columns:[]},
     {id:'lab',kind:'lab',family:'WORKSPACE',title:'Анализ рынка',columns:[]},
+    {id:'signals',kind:'signals',family:'WORKSPACE',title:'События и цикл',columns:[]},
+    {id:'monitor',kind:'monitor',family:'WORKSPACE',title:'Риск и тепловая карта',columns:[]},
     {id:'overview',family:'WORKSPACE',title:'Обзор макрорынка',note:'Ставки, ликвидность и экономический цикл. Публичные данные, прозрачные расчёты.',columns:[
       {title:'РЫНОК / ДЕНЕЖНАЯ ПОЛИТИКА',panels:['spy','ffr'].map(findPanel).filter(Boolean)},
       {title:'ЛИКВИДНОСТЬ / ДЕНЕЖНАЯ МАССА',panels:['netliq','gm2'].map(findPanel).filter(Boolean)},
@@ -401,7 +403,7 @@ const DASH = /*__DATA__*/;
       const name=document.createElement('span');name.className='nav-text';name.textContent=entry.title;
       const badge=document.createElement('span');badge.className='nav-count';badge.textContent=entry.kind==='changes'?String(DASH.changes?.rows?.length||0):entry.kind==='quality'?'i':entry.kind==='compare'?'↔':entry.columns.reduce((n,c)=>n+c.panels.length,0)+(entry.curve?' + ↗':'');
       b.append(name,badge);b.onclick=()=>navigate(i);group.appendChild(b);count++;
-      if(terminalPages.includes(entry.kind))badge.textContent={terminal:'▥',institutions:'↗',lab:'∿'}[entry.kind];
+      if(terminalPages.includes(entry.kind))badge.textContent={terminal:'▥',institutions:'↗',lab:'∿',signals:'∆',monitor:'▦'}[entry.kind];
     });
     nav.scrollTop=scrollTop;
     if(!count){const e=document.createElement('p');e.className='empty-search';e.textContent='Ничего не найдено. Попробуйте CPI, ВВП или ставки.';nav.appendChild(e);}
@@ -434,6 +436,8 @@ const DASH = /*__DATA__*/;
     if(kind==='terminal'){specialCleanup=renderTerminal(card);return;}
     if(kind==='institutions'){renderInstitutions(card);return;}
     if(kind==='lab'){renderLab(card);return;}
+    if(kind==='signals'){renderSignals(card);return;}
+    if(kind==='monitor'){renderMonitor(card);return;}
     function heading(text,note){const h=document.createElement('h3');h.textContent=text;card.appendChild(h);if(note){const p=document.createElement('p');p.textContent=note;card.appendChild(p);}return h;}
     function table(headers){const wrap=document.createElement('div');wrap.className='research-table-wrap';const t=document.createElement('table');t.className='research-table';const head=document.createElement('thead'),tr=document.createElement('tr');for(const h of headers){const th=document.createElement('th');th.textContent=h;tr.appendChild(th);}head.appendChild(tr);t.appendChild(head);const body=document.createElement('tbody');t.appendChild(body);wrap.appendChild(t);card.appendChild(wrap);return body;}
     function row(body,values,panel,action=openSource){const tr=document.createElement('tr');values.forEach((v,i)=>{const td=document.createElement('td');if(i===0&&panel){const b=document.createElement('button');b.textContent=v;b.onclick=()=>action(panel);td.appendChild(b);}else td.textContent=v??'—';tr.appendChild(td);});body.appendChild(tr);return tr;}
