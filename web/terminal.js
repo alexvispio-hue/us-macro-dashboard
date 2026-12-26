@@ -371,6 +371,8 @@
       sections.forEach(([,node],j)=>{node.hidden=i!==j;buttons[j].classList.toggle('active',i===j);});
     }
     const releases=DASH.briefings||[];
+    const pendingFeeds=(DASH.diagnostics||[]).filter(d=>d.kind==='RSS'&&d.status==='warning').map(d=>d.name);
+    if(pendingFeeds.length)el(feed,'p','Не удалось обновить '+pendingFeeds.join(', ')+'. Показаны сохранённые выпуски с прежними датами.','note');
     const filters=el(feed,'div','','bar');
     const house=pick(filters,'Источник выпусков',[['','Все организации'],...[...new Set(releases.map(x=>x.house))].map(x=>[x,x])],'',drawFeed);
     const gridFeed=el(feed,'div','','briefs');

@@ -1,5 +1,6 @@
 """Fetch public quotes on the GitHub runner. No user keys or local files required."""
 import datetime as dt
+import json
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -11,6 +12,7 @@ import config
 import market
 import sources
 import positioning
+import briefings
 
 
 def collect():
@@ -50,6 +52,13 @@ def collect():
             (output / ('positions_'+report+'.json')).write_text(data, encoding='utf-8')
         except (OSError, ValueError, KeyError, RuntimeError, TypeError) as exc:
             print(report, exc)
+    for house, (feed, _) in briefings.FEEDS.items():
+        try:
+            rows = briefings.fetch(feed)
+            (output / briefings.filename(house)).write_text(json.dumps(rows,ensure_ascii=False), encoding='utf-8')
+            print('RSS', house, rows[0]['date'])
+        except briefings.FEED_ERRORS as exc:
+            print('RSS', house, type(exc).__name__)
 
 
 if __name__ == '__main__':
