@@ -250,10 +250,7 @@ def render(payload, open_browser=False):
     for extension in ('css', 'js'):
         html = html.replace(f"/*__TERMINAL_{extension}__*/", (ROOT / 'web' / f'terminal.{extension}').read_text(encoding='utf-8'))
         html = html.replace(f"/*__DESK_{extension}__*/", (ROOT / 'web' / f'chartdesk.{extension}').read_text(encoding='utf-8'))
-    # Тексты ошибок содержат данные с чужих серверов. Если там окажется "</script>",
-    # тег закроется раньше времени и страница развалится целиком.
-    blob = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("</", "<\\/")
-    html = html.replace("/*__DATA__*/", blob)
+    html = html.replace("/*__DATA__*/", history.snapshot_json(payload))
     OUT_HTML.write_text(html, encoding="utf-8")
 
     size_mb = OUT_HTML.stat().st_size / 1e6

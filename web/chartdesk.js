@@ -86,11 +86,13 @@
     if(!rawQuotes.has(o.key))rawQuotes.set(o.key,packed.map(([time,open,high,low,close,volume])=>({time,open,high,low,close,volume})));
     return rawQuotes.get(o.key);
   }
+  const numberFormats=new Map();
   function deskFmt(value,decimals){
     if(!Number.isFinite(value))return '—';
     const a=Math.abs(value);
     const digits=decimals??(a>=100000?0:a>=1||!a?2:a<.01?5:3);
-    return value.toLocaleString('ru-RU',{minimumFractionDigits:digits,maximumFractionDigits:digits});
+    if(!numberFormats.has(digits))numberFormats.set(digits,new Intl.NumberFormat('ru-RU',{minimumFractionDigits:digits,maximumFractionDigits:digits}));
+    return numberFormats.get(digits).format(value);
   }
   const signedVal=(n,d=2)=>Number.isFinite(n)?(n>0?'+':'')+deskFmt(n,d):'—';
   const tone=n=>n>0?'gain':n<0?'loss':'flat';
@@ -157,6 +159,7 @@
     }
     function choose(key){
       if(!lookup.has(key))return;
+      if(current(active).key===key){watchOpen=false;adjust();return;}
       closeMenu();state.keys[active]=key;
       state.recent=[key,...state.recent.filter(k=>k!==key)].slice(0,8);
       watchOpen=false;saveDesk();setTool('cursor');
@@ -194,9 +197,13 @@
       for(const [i,pane] of panes.entries()){
         pane.tile.hidden=maxed&&i!==active;
         pane.tile.classList.toggle('chosen',i===active);
-        pane.expand.title=maxed?'Вернуть раскладку':'Развернуть график';
-        pane.expand.setAttribute('aria-label',pane.expand.title);
-        pane.expand.replaceChildren();symbol(pane.expand,maxed?'restore':'full',16);
+        const icon=maxed?'restore':'full';
+        if(pane.expand.dataset.icon!==icon){
+          pane.expand.dataset.icon=icon;
+          pane.expand.title=maxed?'Вернуть раскладку':'Развернуть график';
+          pane.expand.setAttribute('aria-label',pane.expand.title);
+          pane.expand.replaceChildren();symbol(pane.expand,icon,16);
+        }
       }
       watch.hidden=small.matches?!watchOpen:!state.watch||maxed;
       card.classList.toggle('wide-chart',maxed);
@@ -247,7 +254,7 @@
             state.volumes[o.key]=!p.volume;saveDesk();replacePane(active,true);refresh();
           },p.volume,'bars');
         }
-      }),!!state.indicators[o.key],'Индикаторы');
+      }),p.averageVisible(),'Индикаторы');
       indicator.classList.add('indicator-button');
       el(header,'div','','mv-space');
       const layouts=action(header,state.count===2?(state.stack?'stack':'side'):state.count===4?'four':state.count===6?'six':'one','Раскладка графиков',()=>popup(layouts,m=>{
@@ -545,24 +552,37 @@
       action(zoomers,'minus','Отдалить',()=>zoom(chart,1.35));
       action(zoomers,'zoom','Приблизить',()=>zoom(chart,.72));
       action(zoomers,'reset','Сбросить масштаб',()=>reset(state.period));
+      const fields=style==='candles'?[['О','open'],['МАКС','high'],['МИН','low'],['З','close']]:[['',null]];
+      const labels=fields.map(([title])=>{
+        const field=el(quote,'span','');
+        if(title)el(field,'small',title+' ');
+        return el(field,'span');
+      });
+      const deltaLabel=el(quote,'span');
+      const volLabel=volume?el(vol,'span'):null;
+      if(volume)vol.prepend('Объём  ');
       let lastIndex=-1,avg=null,averages=new Map(),avgName='';
       function show(i){
-        if(!data[i]||lastIndex===i)return;
+        if(lastIndex===i)return;
         lastIndex=i;
+        if(!data[i]){
+          asof.textContent='Нет данных';
+          for(const label of labels){label.textContent='—';label.className='flat';}
+          deltaLabel.textContent='';avgLabel.textContent='';
+          if(volLabel)volLabel.textContent='—';
+          return;
+        }
         const d=data[i],c=quoteChange(o,data,i),cls=tone(c.delta);
         asof.textContent=d.time.split('-').reverse().join('.');
-        quote.replaceChildren();
-        const fields=style==='candles'?[['О',d.open],['МАКС',d.high],['МИН',d.low],['З',d.close]]:[['',c.value]];
-        for(const [title,n] of fields){
-          const field=el(quote,'span','');
-          if(title)el(field,'small',title+' ');
-          el(field,'span',deskFmt(n)+(title||!c.unit?'':(c.unit==='%'?'':' ')+c.unit),cls);
+        for(const [j,label] of labels.entries()){
+          const field=fields[j][1];
+          label.textContent=field?deskFmt(d[field]):deskFmt(c.value)+(!c.unit?'':(c.unit==='%'?'':' ')+c.unit);
+          label.className=cls;
         }
         const change=Number.isFinite(c.relative)?signedVal(c.delta)+' ('+c.change+')':c.change;
-        if(i>0)el(quote,'span',change,cls);
+        deltaLabel.textContent=i>0?change:'';deltaLabel.className=cls;
         if(volume){
-          vol.textContent='Объём  ';
-          el(vol,'span',compactVal(d.volume),d.close>=d.open?'gain':'loss');
+          volLabel.textContent=compactVal(d.volume);volLabel.className=d.close>=d.open?'gain':'loss';
         }
         avgLabel.textContent=avgName?avgName+'  '+deskFmt(averages.get(d.time)):'';
       }
@@ -599,6 +619,7 @@
       if(!edits.has(key))edits.set(key,{history:[],future:[]});
       const {history,future}=edits.get(key);
       let origin=null,draft=null,frame=0,dead=false;
+      sketch.hidden=true;
       const snapshot=()=>({drawings:(state.drawings[key]||[]).slice(),marks:(state.marks[key]||[]).slice()});
       function restore(next){
         state.drawings[key]=next.drawings;state.marks[key]=next.marks;
@@ -628,11 +649,17 @@
       }
       function paint(){
         frame=0;if(dead||!plot.clientWidth)return;
+        if(!draft&&(hidden||(!state.drawings[key]?.length&&!state.marks[key]?.length))){
+          sketch.hidden=true;return;
+        }
+        sketch.hidden=false;
         const w=scale.width(),h=plot.clientHeight-scale.height(),ratio=devicePixelRatio||1;
         if(w<=0||h<=0)return;
-        sketch.width=w*ratio;sketch.height=h*ratio;
-        sketch.style.width=w+'px';sketch.style.height=h+'px';
-        const ctx=sketch.getContext('2d');ctx.scale(ratio,ratio);
+        if(sketch.width!==Math.round(w*ratio)||sketch.height!==Math.round(h*ratio)){
+          sketch.width=Math.round(w*ratio);sketch.height=Math.round(h*ratio);
+          sketch.style.width=w+'px';sketch.style.height=h+'px';
+        }
+        const ctx=sketch.getContext('2d');ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
         ctx.font='12px Segoe UI, sans-serif';ctx.lineWidth=1.6;
         function tag(text,x,y,color){
           const width=ctx.measureText(text).width+14;
@@ -665,6 +692,7 @@
         }
       }
       function repaint(){
+        if(sketch.hidden&&!draft&&(hidden||(!state.drawings[key]?.length&&!state.marks[key]?.length)))return;
         if(!frame&&!dead)frame=requestAnimationFrame(paint);
       }
       function stop(){origin=draft=null;repaint();}
@@ -685,11 +713,20 @@
         if(hidden){hidden=false;rails();panes.forEach(p=>p.repaint());}
         change(next);setTool('cursor');
       });
+      let hoverFrame=0,hoverTime=null;
       chart.subscribeCrosshairMove(e=>{
         if(dead||busy)return;
         const pt=origin&&shape(e);
         if(pt){draft={...origin,...pt};repaint();}
-        const time=e.time?isoFrom(e.time):null;
+        const next=e.time?isoFrom(e.time):null;
+        if(next===hoverTime)return;
+        hoverTime=next;
+        if(!hoverFrame)hoverFrame=requestAnimationFrame(moveCrosshair);
+      });
+      function moveCrosshair(){
+        hoverFrame=0;
+        if(dead)return;
+        const time=hoverTime;
         show(time?locate(time):data.length-1);
         if(!state.sync)return;
         busy=true;
@@ -697,11 +734,11 @@
           for(const other of panes){
             if(other.tile===tile||other.tile.hidden)continue;
             const i=time?other.locate(time):-1,d=other.data[i];
-            if(!d){other.chart.clearCrosshairPosition();other.show(other.data.length-1);continue;}
+            if(!d){other.chart.clearCrosshairPosition();other.show(time?-1:other.data.length-1);continue;}
             other.chart.setCrosshairPosition(pointValue(d),d.time,other.api);other.show(i);
           }
         }finally{busy=false;}
-      });
+      }
       function fitLegend(){
         if(dead||!plot.clientHeight)return;
         const height=plot.clientHeight-scale.height();
@@ -719,7 +756,8 @@
         grip.onpointermove=e=>{
           if(!grip.hasPointerCapture(e.pointerId))return;
           const box=board.getBoundingClientRect();
-          state.split=Math.max(.24,Math.min(.76,(e.clientY-box.top)/box.height));adjust();
+          state.split=Math.max(.24,Math.min(.76,(e.clientY-box.top)/box.height));
+          board.style.gridTemplateRows='minmax(0,'+state.split+'fr) minmax(0,'+(1-state.split)+'fr)';
         };
         grip.onlostpointercapture=saveDesk;
       }
@@ -728,14 +766,14 @@
         paint();
         const canvas=document.createElement('canvas'),ratio=devicePixelRatio||1;
         canvas.width=plot.clientWidth*ratio;canvas.height=plot.clientHeight*ratio;
-        canvas.getContext('2d').drawImage(sketch,0,0);
+        if(!sketch.hidden)canvas.getContext('2d').drawImage(sketch,0,0);
         downloadPNG(chart,{id:o.panel.id,title:title+' · '+unit+(avgName?' · '+avgName:'')},canvas);
       }
       function dispose(){
-        dead=true;cancelAnimationFrame(frame);observer.disconnect();chart.remove();tile.remove();
+        dead=true;cancelAnimationFrame(frame);cancelAnimationFrame(hoverFrame);observer.disconnect();chart.remove();tile.remove();
       }
       return {tile,expand,star,o,chart,api,interval,style,data,positive,volume,hasVolume,ohlc,
-        log,grid,show,locate,overlay,reset,dispose,stop,repaint,clear,undo,redo,mark,capture};
+        log,grid,show,locate,overlay,reset,dispose,stop,repaint,clear,undo,redo,mark,capture,averageVisible:()=>!!avg};
     }
     function replacePane(i,keep=false){
       const prev=panes[i],r=keep&&prev?.chart.timeScale().getVisibleRange();

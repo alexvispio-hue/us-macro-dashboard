@@ -17,6 +17,27 @@ body .rangebar button,#nav-toggle,.station button,.station select,.station input
 body .rangebar button.on,.station button.active,.station button:hover,#nav-toggle:hover{background:#213962;color:#b9d6ff;border-color:#3767aa}
 body .workspace-head{padding:17px 20px 10px}body .workspace-head h2{font-size:21px}
 body .grid{gap:8px;padding:8px 14px}body .pane{border-radius:5px}
+/* Reserve space for the controls only on the title row. */
+.grid .pane{display:flex;flex-direction:column;container-type:inline-size}
+.grid .pane .cap{position:static;flex:none;margin:10px 12px 6px;max-width:none;min-height:44px;gap:2px}
+.grid .pane .cap .t{line-height:23px;max-width:calc(100% - 131px)}
+.grid .pane.macro-compare .cap .t{max-width:calc(100% - 168px)}
+.grid .pane .cap .v{pointer-events:auto;overflow:auto;scrollbar-width:thin;text-overflow:clip}
+.grid .pane .cap .s{font-size:10px;color:#8596af}
+.grid .pane>.plot{position:relative;inset:auto;flex:1;min-height:0}
+.grid .pane.personal .pane-actions{top:10px;right:37px}
+.grid .pane.personal .cap{margin-top:37px}
+.grid .pane.personal .cap .t{max-width:100%}
+@container (min-width:336px){
+  .grid .pane .cap .t{min-height:23px}
+}
+@container (max-width:335px){
+  .grid .pane .cap{margin-top:37px}
+  .grid .pane .cap .t,.grid .pane.macro-compare .cap .t{max-width:100%}
+}
+body:is([data-view=quality],[data-view=changes]) .rangebar,
+body:is([data-view=compare],[data-view=marketToday]) :is(#syncbtn,#link-selected){display:none}
+body header .rangebar button{white-space:nowrap}
 body:is([data-view=terminal],[data-view=lab],[data-view=institutions]) :is(.toolbar,.workspace-head,#syncbtn),
 body[data-view=institutions] .rangebar{display:none!important}
 body:is([data-view=terminal],[data-view=lab],[data-view=institutions]) #workspace-special{margin:5px}
@@ -62,6 +83,15 @@ body:is([data-view=monitor],[data-view=signals],[data-view=positions]) #workspac
 @media(max-width:1050px){body header .meta,body header .top-tag{display:none}}
 @media(max-width:760px){
  body.folded .sidebar{display:none}body header{height:auto;min-height:45px;padding:6px;flex-wrap:wrap}
- body .rangebar{overflow:auto;max-width:100%;flex-wrap:nowrap}
+ body .rangebar{overflow:auto;max-width:100%;flex-wrap:nowrap;flex:1 0 100%}
+ body header .rangebar button{padding:5px 3px;flex:1 0 auto}
+ body .toolbar{margin:0 12px;flex-wrap:wrap}
+ body .workspace-head{flex-wrap:wrap;gap:6px}
+ body .research-controls>*,body .research-controls label select{max-width:100%;min-width:0}
+ #modal{padding:6px}
+ #modal .bar{gap:5px;max-height:46dvh;overflow:auto}
+ #modal .msub{max-width:100%}
+ #modal .foot{max-height:42px;overflow:auto}
+ #modal button{padding:5px 8px}
  .station .bar{gap:4px}.station .bar select{max-width:65vw}.station .bar button{padding:5px}
 }

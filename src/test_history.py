@@ -1,4 +1,6 @@
 import copy
+import tempfile
+from pathlib import Path
 import unittest
 import history
 
@@ -7,6 +9,20 @@ def snapshot(value,date='2026-01-01',generated='before'):
     return {'generated':generated,'columns':[{'panels':[panel]}],'markets':{'columns':[]}}
 
 class HistoryTests(unittest.TestCase):
+    def test_embedded_snapshot_roundtrip_and_legacy(self):
+        data=snapshot(1)
+        data['text']='</ScRiPt><!--<script> & "цена"'
+        blob=history.snapshot_json(data)
+        self.assertNotIn('<',blob)
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'index.html'
+            for content in [f'const DASH = {blob};',
+                            f'<script id="dashboard-data" type="application/json">\n{blob}</script>']:
+                path.write_text(content, encoding='utf-8')
+                self.assertEqual(history.published_snapshot(path),data)
+        with self.assertRaises(ValueError):
+            history.snapshot_json({'value':float('nan')})
+
     def test_new_observation(self):
         result=history.snapshot_change(snapshot(1),snapshot(2,'2026-02-01','after'))
         self.assertEqual(result['rows'][0]['kind'],'Новое наблюдение')

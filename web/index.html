@@ -165,7 +165,7 @@
   .nav-item[data-kind="favorites"]{color:#e9c877;border-left:2px solid #a98b43}.nav-item[data-kind="compare"]{color:#9cbaff;border-left:2px solid #637dad}.nav-item[data-kind="changes"],.nav-item[data-kind="quality"]{color:#a8bccb;border-left:2px solid #526c80}
   .pane .expand{right:8px}.pane .cap{max-width:calc(100% - 154px)}.pane-actions{position:absolute;right:37px;top:10px;z-index:6;display:flex;gap:3px}.pane-actions button{width:22px;height:23px;border:1px solid #283746;background:#14202b;color:#819bab;border-radius:3px;padding:0;font-size:12px}.pane-actions button:hover{color:#d8eef0}.pane-actions button.on{color:#e9cc7b;border-color:#7f693b;background:#2c281c}.pane-actions button.linked{color:#7edccb;border-color:#365f54}.pane-actions button:disabled{opacity:.3;cursor:default}.pane-actions .order-btn{width:18px}
   .pane-actions.personal{right:37px;top:38px}.pane.personal .cap{max-width:calc(100% - 64px)}.toolbar button:disabled{opacity:.45;cursor:default}.toolbar #link-selected.on{color:#7fe4ce;border-color:#437969}
-  .pane-actions .compare-btn{width:34px;font-size:9px;color:#8fdfce}.pane.macro-compare:not(.personal) .cap{max-width:calc(100% - 187px)}
+  .pane-actions .compare-btn{width:34px;font-size:9px;color:#8fdfce}
   #workspace-special{margin:18px 28px 26px}.research-card{background:#101923;border:1px solid #263646;border-radius:8px;padding:20px;margin-bottom:14px}.research-card h3{font-size:15px;font-weight:500;margin:0 0 9px}.research-card p{color:#8199ad;font-size:11px;line-height:1.7}.research-controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:15px 0}.research-controls label{display:flex;gap:7px;align-items:center;font-size:10px;color:#91a8bd}.research-controls select,.research-controls input{background:#17232f;color:#d3e0eb;border:1px solid #33495c;padding:8px;border-radius:5px;max-width:260px;font-size:11px}.research-controls button,.research-card>button{padding:8px 12px;background:#18372f;color:#95e2cf;border:1px solid #315b4f;border-radius:4px;font-size:11px}.comparison-plot{height:440px;position:relative;border:1px solid #28394a;border-radius:5px;overflow:hidden}.comparison-legend{display:flex;gap:17px;flex-wrap:wrap;padding:12px 0;font-size:11px}.research-table-wrap{overflow:auto}.research-table{width:100%;border-collapse:collapse;font-size:11px;text-align:left;white-space:nowrap}.research-table th{font-size:9px;letter-spacing:.05em;color:#718ca3;font-weight:500}.research-table th,.research-table td{padding:11px 10px;border-bottom:1px solid #263543}.research-table td{color:#c2d2df}.research-table button{background:none;border:0;color:#87d9c5;font:inherit;cursor:pointer;padding:0}.quality-warning{color:#e6bf7d!important}.quality-ok{color:#77c6ab!important}.research-empty{text-align:center;padding:45px 24px;border:1px dashed #34495b;border-radius:7px;color:#8aa2b7;line-height:1.8}.research-empty strong{display:block;color:#d5e3ed;font-weight:500;font-size:17px;margin-bottom:9px}.source-item{border-top:1px solid #293b4b;padding:15px 0}.source-item a{color:#8fdacb}.source-item p{font-size:11px;color:#8da6bb;line-height:1.8;margin:4px 0}
   #source-dialog{color:#d9e5ee;background:#101a25;border:1px solid #3a5266;border-radius:9px;padding:28px;max-width:640px;width:calc(100% - 30px);max-height:85vh;overflow:auto}#source-dialog::backdrop{background:#030912c9}.dialog-close{float:right;background:#172d3b;color:#b7d0df;border:1px solid #3b5368;border-radius:4px;padding:5px 9px}#source-content h2{font-size:19px;font-weight:500;max-width:85%;margin:0 0 15px}#notice{position:fixed;bottom:22px;right:25px;z-index:200;max-width:360px;padding:12px 17px;background:#193b32;color:#b6eddd;border:1px solid #3f7564;border-radius:6px;font-size:11px;box-shadow:0 7px 25px #0006;display:none}#notice.show{display:block}
   @media(max-width:760px){#workspace-special{margin:15px 16px}.research-card{padding:15px}.research-controls{gap:8px}.research-controls select{max-width:235px}.comparison-plot{height:330px}.pane .cap{max-width:calc(100% - 145px)}.nav-group summary{padding:8px;font-size:9px}.nav-group{padding-top:5px;margin-top:9px}.toolbar #link-selected{font-size:9px}.research-table{font-size:10px}}
@@ -286,8 +286,10 @@
 <div id="notice" role="status" aria-live="polite"></div>
 <script>/*__LIB__*/</script>
 <script>/*__RESEARCH__*/</script>
+<script id="dashboard-data" type="application/json">/*__DATA__*/</script>
 <script>
-const DASH = /*__DATA__*/;
+const DASH = JSON.parse(document.getElementById('dashboard-data').textContent);
+document.getElementById('dashboard-data').remove();
 
 (function () {
   if (typeof LightweightCharts === "undefined") {
@@ -299,6 +301,8 @@ const DASH = /*__DATA__*/;
 
   const LC = LightweightCharts;
   const charts = [];      // встроенные панели
+  let plotObserver=null;
+  const pendingPlots=new Map();
   const PANELS = [];      // плоский список для навигации в развёрнутом виде
   let rafId = 0, pendingTime = null;
   let timeframe = 'D', page = 0;
@@ -350,7 +354,19 @@ const DASH = /*__DATA__*/;
   function saveSoon(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,180);}
   window.addEventListener('pagehide',()=>{clearTimeout(saveTimer);persist();});
   function refreshFavorites(){const fav=PAGES.find(p=>p.id==='favorites');const panels=settings.favorites.map(id=>panelIndex.get(id)).filter(Boolean);fav.columns=[];for(let i=0;i<panels.length;i+=2)fav.columns.push({title:'ЛИЧНЫЙ НАБОР · '+(i/2+1),panels:panels.slice(i,i+2)});}
-  function toggleFavorite(id){settings.favorites=settings.favorites.includes(id)?settings.favorites.filter(x=>x!==id):[...settings.favorites,id];persist();renderColumns();notice(settings.favorites.includes(id)?'Добавлено на «Мой экран»':'Удалено из избранного');}
+  function toggleFavorite(id,button){
+    const add=!settings.favorites.includes(id);
+    settings.favorites=add?[...settings.favorites,id]:settings.favorites.filter(x=>x!==id);
+    persist();
+    if(PAGES[page].kind==='favorites')renderColumns();
+    else{
+      button.classList.toggle('on',add);button.setAttribute('aria-pressed',String(add));
+      refreshFavorites();
+      const count=nav.querySelector('[data-kind="favorites"] .nav-count');
+      if(count)count.textContent=settings.favorites.length;
+    }
+    notice(add?'Добавлено на «Мой экран»':'Удалено из избранного');
+  }
   function updateLinkButton(){const b=document.getElementById('link-selected');b.disabled=linkedIds.size<2;b.textContent=(groupSyncOn?'Связаны выбранные':'Связать выбранные')+' · '+linkedIds.size;b.classList.toggle('on',groupSyncOn);b.setAttribute('aria-pressed',String(groupSyncOn));}
   function download(filename,text,type){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
   function downloadPNG(chart,panel,overlay){const plot=chart.takeScreenshot();const image=document.createElement('canvas'),ratio=devicePixelRatio||1,head=38*ratio,foot=23*ratio;image.width=plot.width;image.height=plot.height+head+foot;const ctx=image.getContext('2d');ctx.fillStyle='#101720';ctx.fillRect(0,0,image.width,image.height);ctx.fillStyle='#d9e5ee';ctx.font=(13*ratio)+'px Segoe UI';ctx.fillText(panel.title,12*ratio,24*ratio);ctx.drawImage(plot,0,head);if(overlay)ctx.drawImage(overlay,0,head,plot.width,plot.height);ctx.fillStyle='#819bad';ctx.font=(9*ratio)+'px Segoe UI';ctx.fillText('Macroview · сборка '+DASH.generated+' · TradingView Lightweight Charts',12*ratio,image.height-8*ratio);image.toBlob(blob=>{if(blob)download(panel.id+'.png',blob,'image/png');},'image/png');}
@@ -381,7 +397,7 @@ const DASH = /*__DATA__*/;
   }
   function addPanelActions(box,panel){const controls=document.createElement('div');controls.className='pane-actions'+(PAGES[page].kind==='favorites'?' personal':'');if(PAGES[page].kind==='favorites')box.classList.add('personal');
     function button(label,text,action,cls=''){const b=document.createElement('button');b.type='button';b.textContent=text;b.title=label;b.setAttribute('aria-label',label+': '+panel.title);b.className=cls;b.onclick=e=>{e.stopPropagation();action(b);};controls.appendChild(b);return b;}
-    const favorite=button('В избранное','★',()=>toggleFavorite(panel.id));favorite.classList.toggle('on',settings.favorites.includes(panel.id));favorite.setAttribute('aria-pressed',String(settings.favorites.includes(panel.id)));
+    const favorite=button('В избранное','★',b=>toggleFavorite(panel.id,b));favorite.classList.toggle('on',settings.favorites.includes(panel.id));favorite.setAttribute('aria-pressed',String(settings.favorites.includes(panel.id)));
     button('Источники','i',()=>openSource(panel));
     button('Изменить размер','↕',()=>{settings.sizes[panel.id]=settings.sizes[panel.id]===420?256:420;box.style.height=settings.sizes[panel.id]+'px';persist();});
     const link=button('Выбрать для связи','⇄',b=>{if(linkedIds.has(panel.id))linkedIds.delete(panel.id);else linkedIds.add(panel.id);if(linkedIds.size<2)groupSyncOn=false;b.classList.toggle('linked',linkedIds.has(panel.id));b.setAttribute('aria-pressed',String(linkedIds.has(panel.id)));updateLinkButton();persist();});link.classList.toggle('linked',linkedIds.has(panel.id));link.setAttribute('aria-pressed',String(linkedIds.has(panel.id)));
@@ -402,7 +418,20 @@ const DASH = /*__DATA__*/;
     PAGES.forEach((entry,i)=>{
       const match=(entry.title+' '+entry.family+' '+entry.columns.flatMap(c=>c.panels).map(p=>p.title+' '+p.series.map(s=>s.name).join(' ')).join(' ')).toLocaleLowerCase('ru');
       if(q && !match.includes(q))return;
-      if(entry.family!==family){family=entry.family;if(family==='WORKSPACE')group=nav;else{const details=document.createElement('details');details.className='nav-group';details.dataset.family=family;details.open=q?true:(expanded.get(family)??settings.groups[family]??true);const groupKey=family;details.addEventListener('toggle',()=>{if(!document.getElementById('workspace-search').value){settings.groups[groupKey]=details.open;persist();}});const summary=document.createElement('summary');summary.textContent=family;details.appendChild(summary);nav.appendChild(details);group=details;}}
+      if(entry.family!==family){
+        family=entry.family;
+        if(family==='WORKSPACE')group=nav;
+        else{
+          const details=document.createElement('details');details.className='nav-group';details.dataset.family=family;
+          const groupKey=family;
+          let previous=details.open=q?true:(settings.groups[family]??expanded.get(family)??true);
+          details.addEventListener('toggle',()=>{
+            if(!details.isConnected||q||previous===details.open)return;
+            previous=settings.groups[groupKey]=details.open;saveSoon();
+          });
+          const summary=document.createElement('summary');summary.textContent=family;details.appendChild(summary);nav.appendChild(details);group=details;
+        }
+      }
       const b=document.createElement('button');b.className='nav-item';b.setAttribute('aria-current',i===page?'page':'false');b.dataset.page=i;b.dataset.kind=entry.kind||'';
       const name=document.createElement('span');name.className='nav-text';name.textContent=entry.title;
       const badge=document.createElement('span');badge.className='nav-count';badge.textContent=entry.kind==='changes'?String(DASH.changes?.rows?.length||0):entry.kind==='quality'?'i':entry.kind==='compare'?'↔':entry.columns.reduce((n,c)=>n+c.panels.length,0)+(entry.curve?' + ↗':'');
@@ -800,14 +829,9 @@ const DASH = /*__DATA__*/;
     }
     const out=[...weeks.values()];weeklyCache.set(sp,out);return out;
   }
-  // Метка вместо булева флага. setVisibleRange не стреляет обработчиком
-  // синхронно — библиотека откладывает применение до requestAnimationFrame,
-  // и к моменту события флаг уже был сброшен. Из-за этого каждое движение
-  // мыши давало лавину встречных broadcast-ов, а панели с короткой историей
-  // утягивали за собой остальные.
-  let syncUntil = 0;
-  const holdSync = () => { syncUntil = performance.now() + 250; };
-  const isSyncing = () => performance.now() < syncUntil;
+  // Only a chart receiving a gesture can drive its peers. Programmatic range
+  // events arrive asynchronously, sometimes clipped to a shorter history.
+  let rangeOwner=null;
 
   // Independent chart windows are the default, including browsers with an old md_sync=1.
   let syncOn = false;
@@ -815,10 +839,6 @@ const DASH = /*__DATA__*/;
   let pendingEntry = null;
   function rememberRange(panel, range){
     if(range){panelRanges.set(panel.id,{from:isoFrom(range.from),to:isoFrom(range.to)});saveSoon();}
-  }
-  function restoreRanges(){
-    holdSync();
-    charts.forEach(o=>{try{o.chart.timeScale().setVisibleRange(savedOrDefaultRange(o.panel));}catch(e){}});
   }
   document.getElementById("meta").textContent =
     "сборка " + DASH.generated;
@@ -886,6 +906,7 @@ const DASH = /*__DATA__*/;
       },
       rightPriceScale: {
         borderColor: "#1b1e24",
+        minimumWidth: big ? 64 : 56,
         scaleMargins: big ? { top: 0.08, bottom: 0.08 } : { top: 0.22, bottom: 0.12 },
         entireTextOnly: !big,
       },
@@ -956,9 +977,12 @@ const DASH = /*__DATA__*/;
   const grid = document.getElementById("grid");
 
   function renderColumns() {
-  holdSync();
+  rangeOwner=null;
+  plotObserver?.disconnect();plotObserver=null;pendingPlots.clear();
+  cancelAnimationFrame(rafId);rafId=0;pendingEntry=null;pendingTime=null;
   charts.forEach(o=>{o.cleanup?.();o.chart.remove();});charts.length=0;PANELS.length=0;
   disposeSpecialChart();
+  document.getElementById('workspace-special').replaceChildren();
   refreshFavorites();updateLinkButton();
   const entry=PAGES[page],special=entry.kind&&entry.kind!=='favorites';
   document.body.dataset.view=entry.kind||'charts';
@@ -1028,6 +1052,28 @@ const DASH = /*__DATA__*/;
       box.addEventListener("dblclick", () => openModal(idx));
 
       const plot=document.createElement("div");plot.className="plot";box.appendChild(plot);
+      pendingPlots.set(box,{plot,panel,isLast,readout});
+    });
+    grid.appendChild(c);
+  });
+  if(PAGES[page].curve) renderCurve();
+  // Keep the entire catalogue available for modal navigation and linked ranges,
+  // but allocate canvases only when a large grid approaches the viewport.
+  if(pendingPlots.size>6&&'IntersectionObserver' in window){
+    plotObserver=new IntersectionObserver((entries,observer)=>{
+      if(observer!==plotObserver)return;
+      for(const {target,isIntersecting} of entries)if(isIntersecting){
+        observer.unobserve(target);mountPlot(target);
+      }
+    },{rootMargin:'320px 0px'});
+    for(const box of pendingPlots.keys())plotObserver.observe(box);
+  }else for(const box of pendingPlots.keys())mountPlot(box);
+  }
+
+  function mountPlot(box){
+      if(!pendingPlots.has(box))return;
+      const {plot,panel,isLast,readout}=pendingPlots.get(box);
+      pendingPlots.delete(box);
       const chart = LC.createChart(plot, baseOptions(false, panel, isLast));
       const made = [];
       panel.series.forEach(sp => {
@@ -1049,16 +1095,23 @@ const DASH = /*__DATA__*/;
       const entry = { chart, series: made, panel, readout };
       entry.cleanup=decorate(chart,plot,panel,made);
       charts.push(entry);
+      chart.timeScale().setVisibleRange(savedOrDefaultRange(panel));
+      const startGesture=()=>{rangeOwner=chart;};
+      for(const type of ['wheel','pointerdown','touchstart']){
+        plot.addEventListener(type,startGesture,{capture:true,passive:true});
+      }
 
       chart.timeScale().subscribeVisibleTimeRangeChange(r => {
         if(!r)return;
         box.dataset.visibleFrom=isoFrom(r.from);
         box.dataset.visibleTo=isoFrom(r.to);
-        if (isSyncing()) return;
+        if (rangeOwner!==chart) return;
         rememberRange(panel,r);
         if (!syncOn && !(groupSyncOn&&linkedIds.has(panel.id))) return;
-        currentRange = {from:isoFrom(r.from),to:isoFrom(r.to)};
-        holdSync();
+        if(syncOn)currentRange = {from:isoFrom(r.from),to:isoFrom(r.to)};
+        for(const {panel:peer} of pendingPlots.values()){
+          if(syncOn||linkedIds.has(peer.id))rememberRange(peer,r);
+        }
         charts.forEach(o => {
           if (o.chart === chart || (!syncOn&&!linkedIds.has(o.panel.id))) return;
           rememberRange(o.panel,r);
@@ -1076,12 +1129,6 @@ const DASH = /*__DATA__*/;
           targets.forEach(o=>setReadout(o.readout,o.panel,pendingTime));
         });
       });
-    });
-
-    grid.appendChild(c);
-  });
-  if(PAGES[page].curve) renderCurve();
-  requestAnimationFrame(restoreRanges);
   }
 
   // ---------------------------------------------------------------- вспомогательное
@@ -1089,6 +1136,9 @@ const DASH = /*__DATA__*/;
   // Без этого на панелях с несколькими линиями непонятно, где чья.
   // time === null — показываем последние значения.
   function setReadout(el, panel, time, withDate) {
+    const stamp=time==null?'':isoFrom(time);
+    if(el.lastPanel===panel&&el.lastStamp===stamp&&el.lastFrame===timeframe)return;
+    el.lastPanel=panel;el.lastStamp=stamp;el.lastFrame=timeframe;
     el.textContent = "";
     if (withDate && time != null) {
       const d = document.createElement("span");
@@ -1137,6 +1187,7 @@ const DASH = /*__DATA__*/;
       }
       el.appendChild(item);
     });
+    el.title=Array.from(el.children,item=>item.textContent).join(' · ');
   }
 
   function nearest(data, time) {
@@ -1178,12 +1229,13 @@ const DASH = /*__DATA__*/;
 
   function applyRange(r) {
     currentRange = r;
-    holdSync();
+    rangeOwner=null;
     saveSoon();
     if(PAGES[page].kind==='terminal'){terminalRange?.(r);return;}
     if(PAGES[page].kind==='compare'){settings.compareRange=null;renderSpecial('compare');return;}
     if(PAGES[page].kind==='marketToday'){todayGraph?.setRange(r);return;}
-    charts.forEach(o => { rememberRange(o.panel,r);try { o.chart.timeScale().setVisibleRange(r); } catch (e) {} });
+    PANELS.forEach(panel=>rememberRange(panel,r));
+    charts.forEach(o => { try { o.chart.timeScale().setVisibleRange(r); } catch (e) {} });
   }
 
   const syncBtn = document.getElementById("syncbtn");
@@ -1210,8 +1262,18 @@ const DASH = /*__DATA__*/;
 
   document.querySelectorAll('[data-tf]').forEach(b=>b.classList.toggle('on',b.dataset.tf===timeframe));
   document.querySelectorAll('#rangebar [data-d]').forEach(b=>b.classList.toggle('on',Number(b.dataset.d)===settings.rangeDays));
-  document.getElementById('link-selected').onclick=()=>{groupSyncOn=!groupSyncOn;syncOn=false;syncBtn.classList.remove('on');syncBtn.setAttribute('aria-pressed','false');syncBtn.textContent='⇄ Связать';updateLinkButton();if(groupSyncOn){const origin=charts.find(o=>linkedIds.has(o.panel.id));const range=origin?.chart.timeScale().getVisibleRange();if(range){holdSync();charts.filter(o=>linkedIds.has(o.panel.id)).forEach(o=>{rememberRange(o.panel,range);o.chart.timeScale().setVisibleRange(range);});}}};
-  setTimeout(renderColumns,60);
+  document.getElementById('link-selected').onclick=()=>{
+    groupSyncOn=!groupSyncOn;syncOn=false;syncBtn.classList.remove('on');
+    syncBtn.setAttribute('aria-pressed','false');syncBtn.textContent='⇄ Связать';updateLinkButton();
+    if(!groupSyncOn)return;
+    const origin=charts.find(o=>linkedIds.has(o.panel.id));
+    const range=origin?.chart.timeScale().getVisibleRange();
+    if(!range)return;
+    rangeOwner=null;
+    PANELS.filter(p=>linkedIds.has(p.id)).forEach(p=>rememberRange(p,range));
+    charts.filter(o=>linkedIds.has(o.panel.id)).forEach(o=>o.chart.timeScale().setVisibleRange(range));
+  };
+  queueMicrotask(renderColumns);
 
   // ---------------------------------------------------------------- развёрнутый график
   const modal = document.getElementById("modal");
@@ -1277,7 +1339,7 @@ const DASH = /*__DATA__*/;
   function closeModal() {
     if (m) {
       const range=m.chart.timeScale().getVisibleRange();
-      if(range){rememberRange(m.panel,range);holdSync();const embedded=charts.find(o=>o.panel.id===m.panel.id);try{embedded?.chart.timeScale().setVisibleRange(range);}catch(e){}}
+      if(range){rememberRange(m.panel,range);rangeOwner=null;const embedded=charts.find(o=>o.panel.id===m.panel.id);try{embedded?.chart.timeScale().setVisibleRange(range);}catch(e){}}
       try { m.cleanup?.();m.chart.remove(); } catch (e) {} m = null;
     }
     modal.classList.remove("open");
@@ -1339,7 +1401,7 @@ const DASH = /*__DATA__*/;
     const mid=(r.from+r.to)/2,span=Math.max(4,(r.to-r.from)*factor);
     chart.timeScale().setVisibleLogicalRange({from:mid-span/2,to:mid+span/2});
   }
-  for(const id of ['page-prev','page-next']) document.getElementById(id).onclick=()=>{navigate((page+1)%PAGES.length);};
+  for(const [id,step] of [['page-prev',-1],['page-next',1]])document.getElementById(id).onclick=()=>navigate((page+step+PAGES.length)%PAGES.length);
   function zoomAll(factor){
     const lo=Date.parse(currentRange.from),hi=Date.parse(currentRange.to),mid=(lo+hi)/2;
     const span=Math.max(7*86400000,(hi-lo)*factor);
@@ -1348,7 +1410,7 @@ const DASH = /*__DATA__*/;
   }
   document.getElementById('zoom-in').onclick=()=>zoomAll(.7);
   document.getElementById('zoom-out').onclick=()=>zoomAll(1.4);
-  document.getElementById('reset-view').onclick=()=>{applyRange(rangeFor(1825));document.querySelectorAll('#rangebar [data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d==='1825'));};
+  document.getElementById('reset-view').onclick=()=>{settings.rangeDays=1825;applyRange(rangeFor(1825));document.querySelectorAll('#rangebar [data-d]').forEach(b=>b.classList.toggle('on',b.dataset.d==='1825'));};
   document.querySelectorAll('[data-tf]').forEach(b=>b.onclick=()=>{
     if(timeframe===b.dataset.tf)return;
     const oldIdx=m?.idx, oldRange=m?.chart.timeScale().getVisibleRange();
@@ -1410,26 +1472,35 @@ const DASH = /*__DATA__*/;
   // An overlay shares the chart's real price/time transforms, including log scale.
   // Volume is distributed uniformly across each daily bar's high-low range.
   function decorate(chart,host,panel,made,onProfile){
-    if(made[0]) for(const level of panel.levels || []) made[0].api.createPriceLine({price:level,color:'#b19c63',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:String(level)});
-    if(!panel.profile && !panel.zones)return ()=>{};
+    if(made[0]) for(const level of panel.levels || []) made[0].api.createPriceLine({price:level,color:'#b19c63',lineWidth:1,lineStyle:2,axisLabelVisible:true,title:''});
+    if(!made.length||(!panel.profile&&!panel.zones&&!panel.band))return ()=>{};
     const canvas=document.createElement('canvas');canvas.className='overlay';host.appendChild(canvas);
     let scheduled=0,dead=false;
     let pointer=null;
     let profileKey='',profile=null;
+    const fast=panel.band&&dataFor({data:panel.band.fast});
+    const slow=panel.band&&dataFor({data:panel.band.slow});
+    const trade=dataFor(made[0].spec);
+    const volumeFormat=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0});
     function movePointer(event){
-      if(panel.profileUnit){
-        const rect=host.getBoundingClientRect();
-        pointer={x:event.clientX-rect.left,y:event.clientY-rect.top};
-      }
+      if(event.buttons){schedule();return;}
+      if(!panel.profileUnit)return;
+      const rect=host.getBoundingClientRect(),width=chart.paneSize().width;
+      const x=event.clientX-rect.left;
+      if(x<width-3-Math.min(130,width*.24)||x>width){clearPointer();return;}
+      pointer={x,y:event.clientY-rect.top};
       schedule();
     }
-    function clearPointer(){pointer=null;schedule();}
+    function clearPointer(){if(pointer){pointer=null;schedule();}}
     function schedule(){if(!scheduled && !dead)scheduled=requestAnimationFrame(()=>{scheduled=0;try{draw();}catch(e){console.error("overlay",e.message,e.stack);}});}
     function draw(){
       if(dead || !host.clientWidth || !host.clientHeight || !made[0])return;
       const w=host.clientWidth,h=host.clientHeight,dpr=devicePixelRatio || 1;
-      canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width=w+'px';canvas.style.height=h+'px';
-      const ctx=canvas.getContext('2d');ctx.scale(dpr,dpr);
+      if(canvas.width!==Math.round(w*dpr)||canvas.height!==Math.round(h*dpr)){
+        canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+        canvas.style.width=w+'px';canvas.style.height=h+'px';
+      }
+      const ctx=canvas.getContext('2d');ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
       const range=chart.timeScale().getVisibleRange();if(!range)return;
       const from=isoFrom(range.from),to=isoFrom(range.to),api=made[0].api;
       const pw=chart.paneSize().width,ph=chart.paneSize().height;
@@ -1437,7 +1508,6 @@ const DASH = /*__DATA__*/;
       const coord=t=>chart.timeScale().timeToCoordinate(t);
       if(panel.zones){
         // Time interpolation handles monthly observations absent from the trading calendar.
-        const trade=made[0].spec.data;
         const xFor=t=>{const p=nearest(trade,t);return p ? coord(p.time) : null;};
         for(let i=0;i<panel.zones.length;i++){
           const z=panel.zones[i],next=panel.zones[i+1];if(z.value<.5 || z.time>to || (next && next.time<from))continue;
@@ -1446,7 +1516,7 @@ const DASH = /*__DATA__*/;
         }
       }
       if(panel.band){
-        const a=dataFor({data:panel.band.fast}),b=dataFor({data:panel.band.slow});
+        const a=fast,b=slow;
         ctx.fillStyle='rgba(31,163,56,.24)';ctx.beginPath();let started=false;
         for(const p of a){const x=coord(p.time),y=api.priceToCoordinate(p.value);if(x===null || y===null)continue;if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);}
         for(let i=b.length-1;i>=0;i--){const x=coord(b[i].time),y=api.priceToCoordinate(b[i].value);if(x!==null && y!==null)ctx.lineTo(x,y);}
@@ -1481,7 +1551,7 @@ const DASH = /*__DATA__*/;
               ? api.coordinateToPrice(pointer.y) : null;
             const bin=hovered===null ? poc : binFor(hovered);
             const center=fmtNum(low+(bin+.5)*step);
-            const volume=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:0}).format(totals[bin]);
+            const volume=volumeFormat.format(totals[bin]);
             const label=(hovered===null?'POC ':'')+'$'+center+' · '+volume+panel.profileUnit;
             const labelWidth=ctx.measureText(label).width+14;
             ctx.fillStyle='#101821';ctx.fillRect(edge-labelWidth,8,labelWidth,21);
@@ -1494,11 +1564,16 @@ const DASH = /*__DATA__*/;
     const ro=new ResizeObserver(schedule);ro.observe(host);
     chart.timeScale().subscribeVisibleTimeRangeChange(schedule);
     chart.timeScale().subscribeVisibleLogicalRangeChange(schedule);
-    chart.subscribeCrosshairMove(schedule);
-    host.addEventListener('wheel',schedule,{passive:true});host.addEventListener('pointermove',movePointer);
+    const redrawEvents=['wheel','pointerup','dblclick'];
+    for(const type of redrawEvents)host.addEventListener(type,schedule,{passive:true});
+    host.addEventListener('pointermove',movePointer);
     if(panel.profileUnit)host.addEventListener('pointerleave',clearPointer);
     schedule();
-    const cleanup=()=>{dead=true;cancelAnimationFrame(scheduled);ro.disconnect();host.removeEventListener('wheel',schedule);host.removeEventListener('pointermove',movePointer);host.removeEventListener('pointerleave',clearPointer);canvas.remove();};
+    const cleanup=()=>{
+      dead=true;cancelAnimationFrame(scheduled);ro.disconnect();
+      for(const type of redrawEvents)host.removeEventListener(type,schedule);
+      host.removeEventListener('pointermove',movePointer);host.removeEventListener('pointerleave',clearPointer);canvas.remove();
+    };
     cleanup.redraw=schedule;return cleanup;
   }
 

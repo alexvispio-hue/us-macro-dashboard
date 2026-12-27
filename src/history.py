@@ -67,14 +67,22 @@ def annotate(payload, raw):
         panel['sources']=items
     return payload
 
+def snapshot_json(payload):
+    """Keep JSON inert even when upstream text contains HTML or script delimiters."""
+    return json.dumps(payload, ensure_ascii=False, allow_nan=False, separators=(',', ':')).replace('<', '\\u003c')
+
+
 def published_snapshot(path):
     """Read the previous checked-in build without executing its scripts."""
     if not path.exists():
         return None
-    _, marker, tail = path.read_text(encoding='utf-8').partition('const DASH = ')
+    page = path.read_text(encoding='utf-8')
+    _, marker, tail = page.partition('<script id="dashboard-data" type="application/json">')
+    if not marker:  # Older releases stored a JavaScript object literal.
+        _, marker, tail = page.partition('const DASH = ')
     if not marker:
         raise ValueError('Не найден снимок предыдущей публикации')
-    return json.JSONDecoder().raw_decode(tail)[0]
+    return json.JSONDecoder().raw_decode(tail.lstrip())[0]
 
 
 def preserve_optional(previous, current):

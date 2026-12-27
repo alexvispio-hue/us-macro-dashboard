@@ -444,8 +444,10 @@
   function renderLab(card){
     card.className='research-card station';
     const bar=el(card,'div','','bar');el(bar,'strong','Анализ рынка');
-    const primary=pick(bar,'Основной инструмент',choices,firstKey('today-spx'),redraw);
-    const macro=pick(bar,'Опережающий ряд',choices,firstKey('finra-m2'),redraw);
+    if(!catalogue.length){el(card,'p','Нет загруженных рядов');return;}
+    const choices=catalogue.map(o=>[o.key,o.title]);
+    const primary=pick(bar,'Основной инструмент',choices,firstKey('today-spx')||choices[0][0],redraw);
+    const macro=pick(bar,'Опережающий ряд',choices,firstKey('finra-m2')||choices.at(-1)[0],redraw);
     const period=pick(bar,'История',[[3,'3 года'],[5,'5 лет'],[0,'Вся история']],5,redraw);
     const info=el(card,'div','','readout');
     const plot=el(card,'div','','labplot');

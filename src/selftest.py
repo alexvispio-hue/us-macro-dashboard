@@ -27,6 +27,7 @@ sys.path.insert(0, str(HERE))
 import config as C          # noqa: E402
 import sources              # noqa: E402
 import derive               # noqa: E402
+import history              # noqa: E402
 
 RNG = np.random.default_rng(7)
 
@@ -245,7 +246,7 @@ def main() -> int:
         .replace("/*__TERMINAL_js__*/", (root / "web" / "terminal.js").read_text(encoding="utf-8"))
         .replace("/*__DESK_css__*/", (root / "web" / "chartdesk.css").read_text(encoding="utf-8"))
         .replace("/*__DESK_js__*/", (root / "web" / "chartdesk.js").read_text(encoding="utf-8"))
-        .replace("/*__DATA__*/", json.dumps(payload, ensure_ascii=False)),
+        .replace("/*__DATA__*/", history.snapshot_json(payload)),
         encoding="utf-8")
     print(f"\n  тестовая страница: {out}  ({out.stat().st_size/1e6:.1f} МБ)")
     print("\nOK")

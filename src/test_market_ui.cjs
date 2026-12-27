@@ -1,9 +1,10 @@
 // Node-only checks of the exact aggregation code embedded in the offline page.
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const html=fs.readFileSync(require('node:path').join(__dirname,'../web/index.html'),'utf8');
-const start=html.indexOf('  const weeklyCache ='),end=html.indexOf('  // Метка',start);
+const start=html.indexOf('  const weeklyCache ='),end=html.indexOf('\n  }',start);
+assert.ok(start>=0&&end>start,'Weekly aggregation function is missing from the template');
 const context=vm.createContext({});
-vm.runInContext("let timeframe='W';"+html.slice(start,end),context);
+vm.runInContext("let timeframe='W';"+html.slice(start,end+4),context);
 const run=code=>JSON.parse(vm.runInContext('JSON.stringify('+code+')',context));
 const result=run(`dataFor({type:'candles',data:[
  {time:'2026-09-21',open:10,high:14,low:9,close:12,volume:100},
