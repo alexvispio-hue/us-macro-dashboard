@@ -1,8 +1,8 @@
 {
-  "generated": "2026-12-26 22:25",
+  "generated": "2026-12-29 03:11",
   "panels": 201,
   "series": 218,
-  "points": 259934,
+  "points": 260074,
   "errors": [],
   "stale": [
     {
@@ -74,6 +74,18 @@
       "name": "nvda-short",
       "status": "warning",
       "detail": "Предыдущие данные за 2026-11-30"
+    },
+    {
+      "kind": "OHLCV",
+      "name": "BTC",
+      "status": "warning",
+      "detail": "Пропущены противоречивые свечи поставщика: 2026-12-29"
+    },
+    {
+      "kind": "OHLCV",
+      "name": "BTC",
+      "status": "warning",
+      "detail": "Котировки расходятся. Доступна линия закрытия."
     }
   ],
   "missing_curve_points": []
