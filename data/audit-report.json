@@ -1,10 +1,30 @@
 {
-  "generated": "2026-12-30 05:40",
+  "generated": "2026-12-31 00:18",
   "panels": 201,
   "series": 218,
-  "points": 260199,
+  "points": 260283,
   "errors": [],
   "stale": [
+    {
+      "panel": "credit-CRDQUSAPABIS",
+      "series": "CRDQUSAPABIS",
+      "asof": "2026-04-01"
+    },
+    {
+      "panel": "credit-CRDQXMAPABIS",
+      "series": "CRDQXMAPABIS",
+      "asof": "2026-04-01"
+    },
+    {
+      "panel": "credit-CRDQJPAPABIS",
+      "series": "CRDQJPAPABIS",
+      "asof": "2026-04-01"
+    },
+    {
+      "panel": "credit-CRDQCNAPABIS",
+      "series": "CRDQCNAPABIS",
+      "asof": "2026-04-01"
+    },
     {
       "panel": "nvda-position",
       "series": "Лонг",
@@ -34,6 +54,12 @@
   "unavailable": [],
   "source_failures": [],
   "source_warnings": [
+    {
+      "kind": "OHLCV",
+      "name": "GOLD",
+      "status": "warning",
+      "detail": "Пропущены противоречивые свечи поставщика: 2026-12-30"
+    },
     {
       "kind": "Nasdaq",
       "name": "nasdaq_nvda_short",
