@@ -1,10 +1,15 @@
 {
-  "generated": "2026-12-31 00:18",
+  "generated": "2026-12-31 05:37",
   "panels": 201,
   "series": 218,
-  "points": 260283,
+  "points": 260307,
   "errors": [],
   "stale": [
+    {
+      "panel": "nasdaq-breadth",
+      "series": "Выросли",
+      "asof": "2026-12-28"
+    },
     {
       "panel": "credit-CRDQUSAPABIS",
       "series": "CRDQUSAPABIS",
@@ -58,7 +63,13 @@
       "kind": "OHLCV",
       "name": "GOLD",
       "status": "warning",
-      "detail": "Пропущены противоречивые свечи поставщика: 2026-12-30"
+      "detail": "Пропущены противоречивые свечи поставщика: 2026-12-31"
+    },
+    {
+      "kind": "NASDAQ",
+      "name": "Breadth",
+      "status": "warning",
+      "detail": "2026: Usecols do not match columns, columns expected but not found: ['Date', 'Declines', 'Advances', 'Unchanged']. Данные недоступны."
     },
     {
       "kind": "Nasdaq",
@@ -77,6 +88,12 @@
       "name": "binance_nvda_oi",
       "status": "warning",
       "detail": "451 Client Error:  for url: https://fapi.binance.com/futures/data/openInterestHist?symbol=NVDAUSDT&period=1d&limit=30"
+    },
+    {
+      "kind": "SNAPSHOT",
+      "name": "nasdaq-breadth",
+      "status": "warning",
+      "detail": "Предыдущие данные за 2026-12-28"
     },
     {
       "kind": "SNAPSHOT",
