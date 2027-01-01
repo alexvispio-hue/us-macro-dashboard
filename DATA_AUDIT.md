@@ -1,7 +1,7 @@
 # Проверка дашборда
-Сборка от 2027-01-01 00:22
+Сборка от 2027-01-01 05:43
 
-Проверено 201 панелей, 218 рядов и 260392 точек.
+Проверено 201 панелей, 218 рядов и 260402 точек.
 Ошибок данных — 0. Ошибок загрузки — 0. Пропусков на кривой доходности — 0.
 
 Аудит проверяет полноту рядов, порядок дат, конечность значений, сводки и свечи OHLCV. Для золота сравниваются позиции в двух представлениях CFTC за общую дату. Проверка не подтверждает точность каждого значения у поставщика.
@@ -34,7 +34,7 @@
 ## Предупреждения поставщиков
 
 - GOLD. Пропущены противоречивые свечи поставщика: 2026-12-31
-- Breadth. 2027: Usecols do not match columns, columns expected but not found: ['Advances', 'Date', 'Declines', 'Unchanged']. Данные недоступны.
+- Breadth. 2027: Usecols do not match columns, columns expected but not found: ['Date', 'Unchanged', 'Advances', 'Declines']. Данные недоступны.
 - nasdaq_nvda_short. HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)
 - binance_nvda_position. 451 Client Error:  for url: https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=NVDAUSDT&period=1d&limit=30
 - binance_nvda_oi. 451 Client Error:  for url: https://fapi.binance.com/futures/data/openInterestHist?symbol=NVDAUSDT&period=1d&limit=30

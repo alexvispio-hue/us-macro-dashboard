@@ -1,8 +1,8 @@
 {
-  "generated": "2027-01-01 00:22",
+  "generated": "2027-01-01 05:43",
   "panels": 201,
   "series": 218,
-  "points": 260392,
+  "points": 260402,
   "errors": [],
   "stale": [
     {
@@ -69,7 +69,7 @@
       "kind": "NASDAQ",
       "name": "Breadth",
       "status": "warning",
-      "detail": "2027: Usecols do not match columns, columns expected but not found: ['Advances', 'Date', 'Declines', 'Unchanged']. Данные недоступны."
+      "detail": "2027: Usecols do not match columns, columns expected but not found: ['Date', 'Unchanged', 'Advances', 'Declines']. Данные недоступны."
     },
     {
       "kind": "Nasdaq",
