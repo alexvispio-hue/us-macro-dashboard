@@ -1,5 +1,5 @@
 # Проверка дашборда
-Сборка от 2027-01-02 00:42
+Сборка от 2027-01-02 05:42
 
 Проверено 201 панелей, 218 рядов и 260412 точек.
 Ошибок данных — 0. Ошибок загрузки — 0. Пропусков на кривой доходности — 0.
@@ -37,7 +37,7 @@
 
 ## Предупреждения поставщиков
 
-- Breadth. 2027: Usecols do not match columns, columns expected but not found: ['Advances', 'Date', 'Unchanged', 'Declines']. Данные недоступны.
+- Breadth. 2027: Usecols do not match columns, columns expected but not found: ['Declines', 'Unchanged', 'Date', 'Advances']. Данные недоступны.
 - nasdaq_nvda_short. HTTPSConnectionPool(host='api.nasdaq.com', port=443): Read timed out. (read timeout=15)
 - binance_nvda_position. 451 Client Error:  for url: https://fapi.binance.com/futures/data/topLongShortPositionRatio?symbol=NVDAUSDT&period=1d&limit=30
 - binance_nvda_oi. 451 Client Error:  for url: https://fapi.binance.com/futures/data/openInterestHist?symbol=NVDAUSDT&period=1d&limit=30
@@ -45,5 +45,3 @@
 - nvda-position. Предыдущие данные за 2026-12-18
 - nvda-oi. Предыдущие данные за 2026-12-18
 - nvda-short. Предыдущие данные за 2026-11-30
-- ETH. Пропущены противоречивые свечи поставщика: 2027-01-01
-- ETH. Котировки расходятся. Доступна линия закрытия.
